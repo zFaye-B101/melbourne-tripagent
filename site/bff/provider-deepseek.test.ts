@@ -54,6 +54,48 @@ describe('DeepSeek Responses provider', () => {
     if (result.ok) expect(validateDraftSchema(result.draft).ok).toBe(true);
   });
 
+  it('retries once when the first response has no JSON answer', async () => {
+    let calls = 0;
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      calls += 1;
+      if (calls === 1)
+        return new Response(
+          JSON.stringify({
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                content: [{ type: 'reasoning_text', text: '{}' }],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify({
+          status: 'completed',
+          output: [
+            {
+              type: 'message',
+              content: [{ type: 'output_text', text: JSON.stringify(example) }],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+    const adapter = createDeepSeekAdapter(
+      { DEEPSEEK_API_KEY: 'server-only', DEEPSEEK_MODEL: 'deepseek-flash' },
+      fetchMock,
+    );
+    const result = await adapter.extractDraft(input, {
+      signal: new AbortController().signal,
+      deadlineMs: 4_000,
+    });
+    expect(calls).toBe(2);
+    expect(result.ok).toBe(true);
+  });
+
   it('does not mistake reasoning text for the JSON answer', async () => {
     const fetchMock = vi.fn<typeof fetch>(
       async () =>
