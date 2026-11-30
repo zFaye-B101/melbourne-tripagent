@@ -820,8 +820,13 @@ export function parseTripRequest(rawText: string): ParsedTripRequest {
   if (/(地标|城市风景|landmark)/i.test(preferenceText))
     categoryPreferences.city_landmark = 'prefer';
   const experiencePreferences = neutralExperiencePreferences();
+  // “有没有正好赶上的展览/活动”是信息询问，不是体验偏好。
+  const experienceText = preferenceText.replace(
+    /(?:有没有|是否有|有无)[^。；;\n]{0,30}(?:展览|活动|博物馆|美术馆)/gu,
+    ' ',
+  );
   for (const [facet, pattern] of EXPERIENCE_MATCHERS) {
-    if (pattern.test(preferenceText)) experiencePreferences[facet] = 'prefer';
+    if (pattern.test(experienceText)) experiencePreferences[facet] = 'prefer';
   }
   // 否定子句里的体验类别（「不想去室内博物馆」）记为避开；具体地点名先去掉，由必去/避开地点处理。
   const negatedText = stripCataloguedPoiNames(negatedPreferenceText(text));

@@ -848,9 +848,12 @@ export function normalizeDraftToParsedTripRequest(
   const vagueStart = isVagueAfternoonRuleStart(parseTripRequest(rawText))
     ? normalizeText(draft.dailyStartText ?? '')
     : null;
-  const unresolved = draft.unresolvedPhrases.filter(
-    (item) => !(vagueStart && vagueStart.includes(normalizeText(item))),
-  );
+  const unresolved = draft.unresolvedPhrases
+    .filter(
+      (item) =>
+        !/(?:别|不要|避免|不想)[^，。；;]{0,8}(?:重复|走回头路|来回)/u.test(item),
+    )
+    .filter((item) => !(vagueStart && vagueStart.includes(normalizeText(item))));
   if (unresolved.length > 0)
     request.errors.push(`还需要确认这些描述：${unresolved.join('、')}。`);
   request.errors = [...new Set(request.errors)];
