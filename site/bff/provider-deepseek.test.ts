@@ -21,6 +21,7 @@ describe('DeepSeek Responses provider', () => {
       ) as Record<string, unknown>;
       expect(body.model).toBe('deepseek-flash');
       expect(body.store).toBeUndefined();
+      expect(body.reasoning).toEqual({ effort: 'none' });
       const text = body.text as { format: Record<string, unknown> };
       expect(text.format.type).toBe('json_schema');
       expect(text.format.strict).toBeUndefined();

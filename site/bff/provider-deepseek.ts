@@ -31,7 +31,8 @@ export function createDeepSeekAdapter(
           },
           body: JSON.stringify({
             model: env.DEEPSEEK_MODEL,
-            max_output_tokens: 1_600,
+            max_output_tokens: 4_000,
+            reasoning: { effort: 'none' },
             input: [
               {
                 role: 'system',
