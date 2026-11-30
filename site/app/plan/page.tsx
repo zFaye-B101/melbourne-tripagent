@@ -140,12 +140,14 @@ import {
 } from '@/app/lib/interpretation-tier';
 import type { InterpretationOutcome } from '@/app/lib/nlu-contract';
 import { withMvpProfile } from '@/app/lib/mvp-experiences';
+import { buildDayTimeline, describeDayUpdate, type DayUpdate, type TimelineEntry } from '@/app/lib/itinerary-timeline';
 
 const DEFAULT_REQUEST = '';
 
 interface Snapshot {
   result: PlannerResult;
   activeDay: string;
+  changedDayIndex: number;
 }
 
 interface QuickState {
@@ -275,6 +277,9 @@ export default function Home() {
   const [tripOpen, setTripOpen] = useState(false);
   const [result, setResult] = useState<PlannerResult | null>(null);
   const [activeDay, setActiveDay] = useState('0');
+  const [dayDirection, setDayDirection] = useState<'next' | 'previous'>('next');
+  const [dayUpdate, setDayUpdate] = useState<DayUpdate | null>(null);
+  const updateSequence = useRef(0);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [replacementTarget, setReplacementTarget] =
     useState<ReplacementTarget | null>(null);
@@ -782,6 +787,7 @@ export default function Home() {
       setResult(outcome.result);
       setActiveDay('0');
       setHistory([]);
+      setDayUpdate(null);
       setClarificationNeeded(false);
       setError(null);
       setPhase('plan_ready');
@@ -855,7 +861,13 @@ export default function Home() {
       return;
     }
 
-    const snapshot: Snapshot = { result, activeDay };
+    const snapshot: Snapshot = { result, activeDay, changedDayIndex: replacementTarget.dayIndex };
+    setDayUpdate({
+      id: ++updateSequence.current,
+      kind: 'replace',
+      message: outcome.message,
+      ...describeDayUpdate(result.days[replacementTarget.dayIndex], outcome.result.days[replacementTarget.dayIndex]),
+    });
     setHistory((items) => [...items.slice(-19), snapshot]);
     setResult(outcome.result);
     setActiveDay(String(replacementTarget.dayIndex));
@@ -870,7 +882,15 @@ export default function Home() {
     message: string,
   ) => {
     if (!result) return;
-    const snapshot: Snapshot = { result, activeDay };
+    const changedDayIndex = next.days.findIndex((day, index) => JSON.stringify(day) !== JSON.stringify(result.days[index]));
+    const snapshot: Snapshot = { result, activeDay, changedDayIndex: Math.max(0, changedDayIndex) };
+    if (changedDayIndex >= 0) {
+      setDayUpdate({
+        id: ++updateSequence.current, kind: 'replace', message,
+        ...describeDayUpdate(result.days[changedDayIndex], next.days[changedDayIndex]),
+      });
+      setActiveDay(String(changedDayIndex));
+    }
     setHistory((items) => [...items.slice(-19), snapshot]);
     setResult(next);
     setError(null);
@@ -879,12 +899,30 @@ export default function Home() {
 
   const handleUndo = () => {
     const snapshot = history.at(-1);
-    if (!snapshot) return;
+    if (!snapshot || !result) return;
+    const dayIndex = snapshot.changedDayIndex;
+    setDayUpdate({
+      id: ++updateSequence.current, kind: 'undo',
+      message: `已恢复第 ${snapshot.result.days[dayIndex].day} 天的原安排。`,
+      ...describeDayUpdate(result.days[dayIndex], snapshot.result.days[dayIndex]),
+    });
     setResult(snapshot.result);
-    setActiveDay(snapshot.activeDay);
+    setActiveDay(String(dayIndex));
     setHistory((items) => items.slice(0, -1));
     setError(null);
     setStatus('已精确恢复到上一次替换前的行程。');
+  };
+
+  const selectDay = (index: number) => {
+    if (index === Number(activeDay)) return;
+    setDayDirection(index < Number(activeDay) ? 'previous' : 'next');
+    setActiveDay(String(index));
+    dailyRef.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+      block: 'start',
+    });
   };
 
   useEffect(() => {
@@ -1279,7 +1317,7 @@ export default function Home() {
               sectionRef={overviewRef}
             />
 
-            <section aria-labelledby="daily-title" className="mt-6 scroll-mt-24" ref={dailyRef}>
+            <section aria-labelledby="daily-title" className="mt-6 scroll-mt-28 md:scroll-mt-24" ref={dailyRef}>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2
@@ -1297,13 +1335,13 @@ export default function Home() {
 
               <nav
                 aria-label="选择要查看的日期"
-                className="sticky top-0 z-20 -mx-2 mt-4 flex items-center gap-2 border-y border-slate-200/80 bg-background/95 px-2 py-2 backdrop-blur"
+                className="plan-day-navigation sticky top-[98px] z-20 mt-4 flex items-center gap-2 border-y border-slate-200/80 bg-background px-1 py-2 md:top-14"
               >
                 <Button
                   aria-label="查看上一天行程"
                   className="size-10 shrink-0 rounded-full bg-white shadow-sm"
                   disabled={activeDayIndex === 0}
-                  onClick={() => setActiveDay(String(activeDayIndex - 1))}
+                  onClick={() => selectDay(activeDayIndex - 1)}
                   size="icon-lg"
                   type="button"
                   variant="outline"
@@ -1318,14 +1356,14 @@ export default function Home() {
                         activeDayIndex === index ? 'page' : undefined
                       }
                       aria-label={`查看第 ${day.day} 天行程`}
-                      className={`min-w-24 rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                      className={`plan-day-tab min-h-11 min-w-24 rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
                         activeDayIndex === index
                           ? 'bg-primary text-white shadow-sm'
                           : 'bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-800'
                       }`}
                       key={day.day}
                       onClick={() => {
-                        setActiveDay(String(index));
+                        selectDay(index);
                       }}
                       type="button"
                     >
@@ -1345,7 +1383,7 @@ export default function Home() {
                   aria-label="查看下一天行程"
                   className="size-10 shrink-0 rounded-full bg-white shadow-sm"
                   disabled={activeDayIndex === result.days.length - 1}
-                  onClick={() => setActiveDay(String(activeDayIndex + 1))}
+                  onClick={() => selectDay(activeDayIndex + 1)}
                   size="icon-lg"
                   type="button"
                   variant="outline"
@@ -1354,10 +1392,13 @@ export default function Home() {
                 </Button>
               </nav>
 
-              <div className="mt-3">
+              <div className="plan-day-viewport mt-3">
                 <DayWorkspace
                   day={result.days[activeDayIndex]}
                   dayIndex={activeDayIndex}
+                  direction={dayDirection}
+                  update={dayUpdate?.day === result.days[activeDayIndex].day ? dayUpdate : null}
+                  onUndo={history.length ? handleUndo : undefined}
                   key={result.days[activeDayIndex].day}
                   onReplace={handleReplace}
                   poiById={poiById}
@@ -1377,7 +1418,7 @@ export default function Home() {
 
             {history.length > 0 ? (
               <output
-                aria-live="polite"
+                aria-live={dayUpdate ? "off" : "polite"}
                 className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl bg-slate-950 px-4 py-3 text-sm text-white shadow-2xl"
               >
                 <span>{status}</span>
@@ -2698,7 +2739,7 @@ function TripOverview({
               value={`${result.days.length} 天 · ${result.summary.totalPois} 个地点`}
             />
             <OverviewFact
-              label="每日时间"
+              label="每天可用时间"
               value={`${formatTime(result.request.dailyWindow.startMinutes)}–${formatTime(result.request.dailyWindow.endMinutes)}`}
             />
             <OverviewFact
@@ -2920,55 +2961,45 @@ function PlanningDetails({ result }: { result: PlannerResult }) {
 }
 
 function DayWorkspace({
-  day,
-  dayIndex,
-  onReplace,
-  poiById,
-  result,
+  day, dayIndex, direction, update, onUndo, onReplace, poiById, result,
 }: {
   day: DayPlan;
   dayIndex: number;
+  direction: 'next' | 'previous';
+  update: DayUpdate | null;
+  onUndo?: () => void;
   onReplace: (dayIndex: number, stopIndex: number) => void;
   poiById: Map<string, Poi>;
   result: PlannerResult;
 }) {
   const [showMap, setShowMap] = useState(false);
   const mapPoints = calculateMapPoints(day, poiById);
-  const mealAfterIndex = findMealPosition(day);
+  const entries = buildDayTimeline(day);
+  const theme = result.request.mvpProfile === 'nature' ? '自然慢游' : result.request.mvpProfile === 'art' ? '艺术漫游' : '城市探索';
 
   return (
-    <article
-      aria-labelledby={`day-${day.day}-title`}
-      className="plan-day scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-      id={`day-${day.day}`}
-    >
-      <header className="plan-day-head flex flex-wrap items-center gap-x-6 gap-y-3 bg-primary px-4 py-5 text-primary-foreground sm:px-6">
-        <div className="plan-day-lead">
-          <span className="plan-day-kicker">第 {day.day} 天</span>
-          <span className="plan-day-start">{day.departureTime}</span>
-          <span className="plan-day-kicker">出发</span>
+    <article aria-labelledby={`day-${day.day}-title`} className="plan-day" data-direction={direction} id={`day-${day.day}`}>
+      <header className="plan-day-head">
+        <div className="plan-day-body">
+          <h3 id={`day-${day.day}-title`}>第 {day.day} 天 · {theme}</h3>
+          <p className="plan-day-route">{day.title}</p>
+          <div className="plan-day-times">
+            <span><Clock3 aria-hidden="true" />{day.departureTime} 从 {day.originLabel} 出发</span>
+            <strong data-testid="day-return-time">{day.returnTime ? `${day.returnTime} 返回 ${day.originLabel}` : `${day.finishTime} 结束`}</strong>
+            <span>{day.stops.length} 处体验</span>
+          </div>
         </div>
-        <div className="plan-day-body min-w-0 flex-1">
-          <h3 className="font-bold" id={`day-${day.day}-title`}>
-            {day.title}
-          </h3>
-          <p className="mt-1 text-sm text-white/70">
-            {day.returnTime ? `${day.returnTime} 返回 CBD` : `${day.finishTime} 结束`} · {day.stops.length} 个地点 · 直线距离估算约{' '}
-            {day.totalDistanceKm.toFixed(1)} km
-          </p>
-        </div>
-        <Button
-          aria-expanded={showMap}
-          className="min-h-10 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          onClick={() => setShowMap((value) => !value)}
-          size="sm"
-          variant="outline"
-        >
-          <MapPin aria-hidden="true" />
-          {showMap ? '收起位置' : '看位置'}
+        <Button aria-expanded={showMap} className="plan-map-toggle" onClick={() => setShowMap(value => !value)} size="sm" variant="outline">
+          <MapPin aria-hidden="true" />{showMap ? '收起位置' : '看位置'}
         </Button>
       </header>
-
+      {update ? (
+        <div className="plan-update" key={update.id} role="status">
+          <CheckCircle2 aria-hidden="true" />
+          <div><strong>{update.message}</strong><p>{update.timing}。</p></div>
+          {onUndo && update.kind === 'replace' ? <Button onClick={onUndo} size="sm" variant="outline">撤销这次调整</Button> : null}
+        </div>
+      ) : null}
       {showMap ? (
         <div
           aria-label={`第 ${day.day} 天地点位置示意`}
@@ -3035,102 +3066,75 @@ function DayWorkspace({
         </div>
       ) : null}
 
-      {day.returnLeg ? <div className="border-b border-slate-200 bg-slate-50 px-4 py-4 sm:px-6" aria-label={`第 ${day.day} 天完整时间安排`}>
-        <h4 className="mb-2 font-semibold">当天节奏</h4>
-        <ol className="space-y-1.5 text-sm leading-6">
-          {[
-            ...day.stops.map((stop) => ({ startMinutes: stop.startMinutes, endMinutes: stop.endMinutes, label: poiById.get(stop.poiId)?.nameZh ?? stop.poiId })),
-            ...day.stops.map((stop) => ({ startMinutes: stop.travelFromPrevious.departureMinutes!, endMinutes: stop.travelFromPrevious.arrivalMinutes!, label: `前往${poiById.get(stop.poiId)?.nameZh} · ${stop.travelFromPrevious.mode === 'walk' ? '步行' : '公共交通'}与机动（预留，非实时导航）` })),
-            day.mealBreak, ...(day.restBlocks ?? []), day.returnLeg,
-          ].sort((a, b) => a.startMinutes - b.startMinutes).map((block) => <li className="flex gap-3" key={`${block.startMinutes}-${block.label}`}><span className="shrink-0 font-medium tabular-nums">{formatTime(block.startMinutes)}–{formatTime(block.endMinutes)}</span><span>{block.label}</span></li>)}
-        </ol>
-        <p className="mt-3 text-sm text-slate-600">返回后自由休息、吃晚饭。留白无需再选地点，也不计作游览内容；交通为距离估算加机动预留。</p>
-      </div> : null}
-      <ol className="divide-y divide-slate-100 px-4">
-        {day.stops.map((stop, stopIndex) => {
-          const poi = poiById.get(stop.poiId);
-          if (!poi) return null;
-          const photo = getPoiPhoto(poi.id);
-          const access = accessibilityFor(poi.id);
-          const isMustInclude =
-            result.request.mustIncludePoiIds?.includes(poi.id) ?? false;
+
+      <ol className="plan-timeline" aria-label={`第 ${day.day} 天完整时间安排`}>
+        {entries.map(entry => {
+          const changed = update?.changedEntries.includes(entry.key) ?? false;
+          const changeLabel = update?.kind === 'undo' ? '已恢复' : '已更新';
           return (
-            <li
-              className="py-2.5"
-              key={`${day.day}-${stopIndex}-${stop.poiId}`}
-            >
-              <div className="grid gap-2.5 sm:grid-cols-[160px_112px_minmax(0,1fr)_auto]">
-                <div className="text-sm text-slate-600">
-                  <p className="plan-stop-time flex items-center gap-1.5 font-semibold">
-                    <Clock3
-                      aria-hidden="true"
-                      className="size-4 text-blue-700"
-                    />
-                    {stop.startTime}–{stop.endTime}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">
-                    {stopIndex === 0 ? `从 ${day.originLabel} · ` : ''}
-                    {stop.travelFromPrevious.mode === 'walk'
-                      ? '步行'
-                      : '公共交通'}{' '}
-                    {stop.travelFromPrevious.method === 'planning_allowance' ? '预留 ' : ''}{stop.travelFromPrevious.minutes} 分
-                    <br />
-                    直线约 {stop.travelFromPrevious.distanceKm.toFixed(1)} km
-                  </p>
-                  {stop.travelFromPrevious.distanceKm <= 1.2 ? (
-                    <Badge
-                      className="mt-1 bg-teal-50 text-teal-800"
-                      variant="secondary"
-                    >
-                      邻近
-                    </Badge>
-                  ) : null}
-                </div>
-                <PoiVisual
-                  className="aspect-[4/3] w-28 self-start"
-                  compact
-                  poi={poi}
-                  sizes="112px"
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h4 className="plan-stop-name text-slate-950">
-                      {poi.nameZh}
-                    </h4>
-                    {isMustInclude ? (
-                      <Badge className="bg-emerald-600 px-2 text-white hover:bg-emerald-600">
-                        <ShieldCheck aria-hidden="true" className="size-3" />
-                        必去
-                      </Badge>
-                    ) : null}
-                    {stop.reasonTags.map((tag) => (
-                      <Badge
-                        className="bg-blue-50 text-blue-800"
-                        key={tag.code}
-                        variant="secondary"
-                      >
-                        {tag.label}
-                      </Badge>
-                    ))}
-                  </div>
-                  <p className="truncate text-xs text-slate-600">
-                    {poi.nameEn}
-                  </p>
-                  <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-700">
-                    {poi.summary}
-                  </p>
-                  {result.request.mvpProfile ? <p className="mt-2 text-sm leading-6 text-teal-900">为什么选这里：{stop.reason}</p> : null}
-                  <p className="mt-1 text-xs text-slate-600">
-                    {categoryLabel(poi)} · {indoorLabel(poi)} ·{' '}
-                    {stop.endMinutes - stop.startMinutes} 分钟 · {poi.area} · 门票：
-                    {getAdmissionPriceRecord(poi.id)?.displayText ?? '需确认'}
-                  </p>
-                  {stop.visitStatus ? <p className="mt-2 text-xs leading-5 text-amber-800" data-testid="visit-status">{stop.visitStatus.note}</p> : null}
-                  <details className="mt-1 text-xs text-slate-600">
+            <li className="plan-timeline-entry" data-kind={entry.kind} data-changed={changed || undefined} data-entry-key={entry.key} key={`${entry.key}-${changed ? update?.id : 'stable'}`}>
+              <div className="plan-timeline-time"><time>{formatTime(entry.startMinutes)}</time><span aria-hidden="true">–</span><time>{formatTime(entry.endMinutes)}</time></div>
+              <span className="plan-timeline-marker" aria-hidden="true" />
+              <div className="plan-timeline-content">
+                {changed ? <span className="plan-change-label">{changeLabel}</span> : null}
+                {entry.kind === 'visit' && entry.stopIndex !== undefined ? (
+                  <TimelineVisit day={day} dayIndex={dayIndex} stopIndex={entry.stopIndex} poiById={poiById} result={result} onReplace={onReplace} />
+                ) : <TimelinePause entry={entry} day={day} poiById={poiById} />}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {day.returnTime ? <p className="plan-free-time"><strong>{day.returnTime} 之后，留给自己</strong>返回后自由休息或吃晚饭，不再安排游览点。</p> : null}
+    </article>
+  );
+}
+
+function TimelinePause({ entry, day, poiById }: { entry: TimelineEntry; day: DayPlan; poiById: Map<string, Poi> }) {
+  const stop = entry.stopIndex === undefined ? undefined : day.stops[entry.stopIndex];
+  const poi = stop ? poiById.get(stop.poiId) : undefined;
+  const travel = stop?.travelFromPrevious;
+  const title = entry.kind === 'travel' ? `前往${poi?.nameZh ?? '下一站'}`
+    : entry.kind === 'meal' ? '午餐'
+    : entry.kind === 'rest' ? '坐下休息与补水'
+    : `返回 ${day.originLabel} 住宿区域`;
+  const detail = entry.kind === 'travel' && travel
+    ? `${entry.stopIndex === 0 ? `从 ${day.originLabel} 出发 · ` : ''}${travel.mode === 'walk' ? '步行' : '公共交通'}与机动预留 ${travel.minutes} 分钟 · 直线约 ${travel.distanceKm.toFixed(1)} km，非实时导航`
+    : entry.kind === 'return' ? '已计入返程和机动时间；交通为估算。'
+    : entry.label;
+  return <div className="plan-pause"><h4>{title}</h4><p>{detail}</p></div>;
+}
+
+function TimelineVisit({ day, dayIndex, stopIndex, poiById, result, onReplace }: {
+  day: DayPlan; dayIndex: number; stopIndex: number; poiById: Map<string, Poi>; result: PlannerResult;
+  onReplace: (dayIndex: number, stopIndex: number) => void;
+}) {
+  const stop = day.stops[stopIndex];
+  const poi = poiById.get(stop.poiId);
+  if (!poi) return null;
+  const photo = getPoiPhoto(poi.id);
+  const access = accessibilityFor(poi.id);
+  const isMustInclude = result.request.mustIncludePoiIds?.includes(poi.id) ?? false;
+  return (
+    <div className="plan-visit">
+      <div className="plan-visit-heading">
+        <h4 className="plan-stop-name">{poi.nameZh}</h4>
+        {isMustInclude ? <Badge className="bg-emerald-700 text-white"><ShieldCheck aria-hidden="true" className="size-3" />必去</Badge> : null}
+      </div>
+      <PoiVisual className="plan-visit-photo" compact poi={poi} sizes="(max-width: 640px) 96px, 176px" />
+      <p className="plan-stop-reason"><span>为什么选这里</span>{result.request.mvpProfile ? stop.reason : poi.summary}</p>
+      <div className="plan-stop-meta">
+        <span>{indoorLabel(poi)} · {stop.endMinutes - stop.startMinutes} 分钟</span>
+        <span>门票：{getAdmissionPriceRecord(poi.id)?.displayText ?? '需确认'}</span>
+      </div>
+      {!day.returnLeg ? <p className="plan-legacy-travel">{stopIndex === 0 ? `从 ${day.originLabel} · ` : ''}{stop.travelFromPrevious.mode === 'walk' ? '步行' : '公共交通'}约 {stop.travelFromPrevious.minutes} 分钟 · 直线约 {stop.travelFromPrevious.distanceKm.toFixed(1)} km</p> : null}
+      {stop.visitStatus ? <p className="plan-visit-status" data-testid="visit-status">{stop.visitStatus.note}</p> : null}
+      <div className="plan-visit-actions">
+                  <details className="plan-stop-details">
                     <summary className="cursor-pointer font-medium text-blue-800">
-                      地点来源
+                      地点详情与来源
                     </summary>
-                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-slate-600">
+                    <p className="mt-3">{poi.nameEn}</p><p className="mt-1">{poi.summary}</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
                       <a
                         className="inline-flex items-center gap-1 hover:underline"
                         href={poi.referenceUrl}
@@ -3190,43 +3194,9 @@ function DayWorkspace({
                       )}
                     </div>
                   </details>
-                </div>
-                {isMustInclude ? null : (
-                  <Button
-                    aria-label={`查看${poi.nameZh}的替代地点`}
-                    className="min-h-11 self-start"
-                    onClick={() => onReplace(dayIndex, stopIndex)}
-                    size="sm"
-                    variant="outline"
-                  >
-                    <RefreshCw aria-hidden="true" />
-                    更换地点
-                  </Button>
-                )}
-              </div>
-              {!day.returnLeg && mealAfterIndex === stopIndex ? (
-                <div className="mt-2 grid gap-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 sm:grid-cols-[138px_minmax(0,1fr)]">
-                  <strong>
-                    {day.mealBreak.startTime}–{day.mealBreak.endTime}
-                  </strong>
-                  <span>{day.mealBreak.label}</span>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-        {!day.returnLeg && mealAfterIndex === -1 ? (
-          <li className="py-2.5">
-            <div className="grid gap-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 sm:grid-cols-[138px_minmax(0,1fr)]">
-              <strong>
-                {day.mealBreak.startTime}–{day.mealBreak.endTime}
-              </strong>
-              <span>{day.mealBreak.label}</span>
-            </div>
-          </li>
-        ) : null}
-      </ol>
-    </article>
+        {isMustInclude ? null : <Button aria-label={`查看${poi.nameZh}的替代地点`} onClick={() => onReplace(dayIndex, stopIndex)} size="sm" variant="outline" className="plan-replace-button"><RefreshCw aria-hidden="true" />更换地点</Button>}
+      </div>
+    </div>
   );
 }
 
@@ -3280,18 +3250,6 @@ function calculateMapPoints(day: DayPlan, poiById: Map<string, Poi>) {
   }));
 }
 
-function findMealPosition(day: DayPlan): number {
-  for (let index = 0; index < day.stops.length; index += 1) {
-    const current = day.stops[index];
-    const next = day.stops[index + 1];
-    if (
-      current.endMinutes <= day.mealBreak.startMinutes &&
-      (!next || next.startMinutes >= day.mealBreak.endMinutes)
-    )
-      return index;
-  }
-  return -1;
-}
 
 function categoryLabel(poi: Poi): string {
   return {
