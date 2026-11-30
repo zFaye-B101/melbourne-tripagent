@@ -1,0 +1,9 @@
+# 本地试用配置：复制为 .dev.vars 后填入自己的 key，不要提交 .dev.vars。
+# 用于 `npm run bff:dev` + `npm run eval:cloud`，只跑本机回环请求。
+LLM_ENABLED=true
+LLM_RUNTIME_ENV=local
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=sk-替换成你自己的
+DEEPSEEK_MODEL=deepseek-flash
+LLM_LOCAL_DEV_BYPASS_RATE_LIMITER=true
+LLM_LOCAL_DIAGNOSTICS=true
