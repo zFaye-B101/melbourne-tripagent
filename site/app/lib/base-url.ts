@@ -8,6 +8,8 @@
  * written as a root-absolute path in source must go through `assetUrl`.
  */
 const configuredBase = import.meta.env?.BASE_URL ?? '/';
+declare const __TRIP_STATIC_EXPORT__: boolean;
+export const STATIC_EXPORT = typeof __TRIP_STATIC_EXPORT__ !== 'undefined' && __TRIP_STATIC_EXPORT__;
 
 export const BASE_URL = configuredBase.endsWith('/')
   ? configuredBase

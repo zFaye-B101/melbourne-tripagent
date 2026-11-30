@@ -1,6 +1,4 @@
-import Ajv2020 from 'ajv/dist/2020.js';
-
-import draftSchema from '../../../data/trip-request-draft-v2.schema.json';
+import validateSchema from './generated/draft-validator.cjs';
 import {
   POIS,
   containsExplicitNonAudCurrency,
@@ -236,22 +234,10 @@ export function bindEvidenceV1(
   }
 }
 
-let validateSchema: ReturnType<
-  InstanceType<typeof Ajv2020>['compile']
-> | null = null;
-
-function schemaValidator() {
-  validateSchema ??= new Ajv2020({
-    allErrors: true,
-    strict: true,
-  }).compile<TripRequestDraftV2>(draftSchema);
-  return validateSchema;
-}
-
 export function validateDraftSchema(
   value: unknown,
 ): DraftSchemaValidationResult {
-  const validate = schemaValidator();
+  const validate = validateSchema;
   if (!validate(value as TripRequestDraftV2)) {
     const instancePath = validate.errors?.[0]?.instancePath ?? '';
     return {

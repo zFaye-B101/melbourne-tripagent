@@ -1,3 +1,4 @@
+import { POI_DATASET } from '../../app/lib/planner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createScfHandler, type ScfEnvironment } from './index';
 import type { CloudbaseBudgetDatabase } from './budget-cloudbase';
@@ -6,7 +7,7 @@ const origin = 'https://melbourne-tripagent.app.workbuddy.host';
 const body = JSON.stringify({
   text: '墨尔本玩三天',
   locale: 'zh-CN',
-  datasetVersion: 'mel-poi-v0.1-2026-09-14',
+  datasetVersion: POI_DATASET.dataVersion,
 });
 const baseEnv: ScfEnvironment = {
   LLM_ENABLED: 'false',

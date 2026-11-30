@@ -1,22 +1,21 @@
 import { Compass, MapPin, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { assetUrl } from '@/app/lib/base-url';
 
 const NAV_LINKS = [
-  { href: '#plan', label: '规划行程' },
-  { href: '#discover', label: '发现墨尔本' },
-  { href: '#prepare', label: '行前准备' },
-  { href: '#about', label: '项目说明' },
+  { href: '#plan', label: '排行程' },
+  { href: '#discover', label: '地点' },
+  { href: '#prepare', label: '出发前' },
+  { href: '#about', label: '关于' },
 ];
 
 export function SiteNav({
-  configVersion,
   mustCount,
   avoidCount,
   onOpenTrip,
   onStartPlanning,
 }: {
-  configVersion: string;
   mustCount: number;
   avoidCount: number;
   onOpenTrip: () => void;
@@ -28,7 +27,7 @@ export function SiteNav({
       <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <a
           className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
-          href="#top"
+          href={assetUrl('')}
         >
           <span className="grid size-8 place-items-center rounded-lg bg-slate-950 text-white shadow-sm">
             <Compass aria-hidden="true" className="size-4" />
@@ -37,7 +36,7 @@ export function SiteNav({
             <span className="block truncate text-sm font-bold tracking-tight text-slate-950">
               Melbourne TripAgent
             </span>
-            <span className="block truncate text-[10px] font-semibold tracking-[0.18em] text-slate-500">
+            <span className="block truncate text-[11px] font-semibold tracking-[0.14em] text-slate-600">
               MELBOURNE UNCOVERED
             </span>
           </span>
@@ -59,8 +58,8 @@ export function SiteNav({
         </nav>
 
         <div className="flex items-center gap-2">
-          <span className="hidden text-[11px] text-slate-400 lg:inline">
-            配置 {configVersion}
+          <span className="hidden text-xs text-slate-600 lg:inline">
+            中文行程
           </span>
           <Button
             className="hidden h-9 border-slate-300 bg-white/70 text-slate-800 hover:bg-white sm:inline-flex"
@@ -80,7 +79,7 @@ export function SiteNav({
             size="sm"
           >
             <Sparkles aria-hidden="true" />
-            开始规划
+            开始排行程
           </Button>
         </div>
       </div>

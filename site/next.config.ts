@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  output: 'export',
+  ...(process.env.TRIPAGENT_TARGET === 'github-pages' ? { output: 'export' as const } : {}),
   images: {
     unoptimized: true,
     remotePatterns: [

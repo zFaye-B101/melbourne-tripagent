@@ -2,6 +2,50 @@
 
 一个面向中文旅行者的墨尔本行程规划原型。用户用自然语言描述旅行需求，系统从有来源的 POI 数据库中选择地点，生成 1–3 天的确定性行程，并支持在不破坏其他安排的前提下替换单个地点。
 
+## GitHub 版本入口（2026-11-30）
+
+- [总入口](https://zfaye-b101.github.io/melbourne-tripagent/)：同一页面选择 V1 / V2。
+- [V1 原版](https://zfaye-b101.github.io/melbourne-tripagent/v1/)：原 `gh-pages` 提交 `3fa38ca611a4e20865d8387878dea5e4a9adf923` 的发布快照，仅将资源路径移至 `/v1/`，保持原版规则流程。
+- [V2 两天 MVP](https://zfaye-b101.github.io/melbourne-tripagent/v2/)：本仓库当前源码构建。规划直达 `/v2/plan.html`；原有 `/plan.html` 分享链接跳转到 V1。
+
+网页与源码都在自己的 GitHub 下。GitHub Pages 只托管静态网页；真实 AI 由现有 [TripAgent 服务端](https://tripagent-melbourne.zfaye1226.chatgpt.site) 提供，暂未迁到独立云账号。浏览器只持有公开接口地址，服务端保存密钥与全站额度，并仅允许 Sites 自身和 `https://zfaye-b101.github.io` 来源访问。AI 不可用时沿用明确提示的规则回退。
+
+`main` 更新会通过 `.github/workflows/pages.yml` 构建并发布两个版本。Pages 的发布来源设置为 **GitHub Actions**。旧 `gh-pages` 分支和原始源码历史保留；`deploy/pages-versions.json` 固定旧版提交，日后更新不会重新构建旧版。
+
+```bash
+# 完整克隆需包含 gh-pages 历史（CI 使用 fetch-depth: 0）
+npm ci --prefix site
+npm run typecheck
+npm run build:pages
+# 输出 pages-dist/，其中 index.html、v1/、v2/ 一起部署。
+```
+
+`npm run build` 继续构建 Sites 服务端；`npm run build:pages` 构建 GitHub 静态版本。两者共用同一套规划代码，不提交 `pages-dist`、运行时密钥或本地数据库。
+
+## 两天 MVP（2026-11-30）
+
+当前保证“2 天、住 CBD、轻松”的艺术优先和自然优先流程。自然线需勾选接受付费展览。每条默认方案每天两处体验，包含午餐、独立休息、交通和返程；可以换点、撤销，其他组合仍属实验范围。
+
+- 页面：`/plan`；同域模型接口：`POST /v1/trip-requests/parse`。原 WorkBuddy 账号不参与新版本运行。
+- 真实模型：Qwen，仅做需求理解；地点与时间由现有地点库及有边界的排程决定。模型失败明确回退规则。
+- 公共 AI 额度：全站每分钟最多 5 次、UTC 每天最多 50 次尝试；失败也占额度，额度用完仍可用规则流程。
+- 验收：`cd site && npx vitest run`。已知 R01 单日历史+艺术覆盖问题保留，未修改其断言。
+- 产品决策与详细验收继续维护在 shared 的 `找工作资料/产品经理/02-项目案例/Melbourne-TripAgent/产品迭代与决策记录.md`。
+
+运行使用 Node 24（本次验证为 24.21.0）：
+
+```bash
+npm --prefix site ci
+npm run build
+cd site
+npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_eager_nova.sql
+npm start -- --port 3000 --inspector-port 0 --persist-to .wrangler/state --env-file "$PWD/.dev.vars"
+```
+
+本地 `.dev.vars` 只配置 `DASHSCOPE_API_KEY`、`DASHSCOPE_WORKSPACE_ID`、`DASHSCOPE_MODEL=qwen3.8-flash` 和 `DASHSCOPE_FREE_TIER_ONLY_CONFIRMED=true`；勿提交密钥。迁移只对新本地数据库执行一次。线上通过 Sites 配置密钥与 D1，构建产物不携带密钥。若重建产物，重启 `npm start` 后再验收。
+
+以下为迁移前的历史说明，以本节为当前 MVP 入口。
+
 ## 当前状态（2026-09-28 校准）
 
 - 地理范围：Melbourne only；默认用户：第一次或短期到访墨尔本的中文旅行者
@@ -11,7 +55,7 @@
 - 页面显示的规划器标识仍为 `trip-planner-v0.4.3-local`，没有随 v0.5 改名；它表示规划器算法版本，不是整站版本。
 - `site/bff` 的 Cloudflare Worker／腾讯云 SCF 路径是保留的实验适配器，当前线上不走它们。公开模型额度的防滥用仍有未解项，见 [35 号](docs/35_PUBLIC_LLM_ABUSE_CONTROL.md)。
 - 仍未接入：实时地图路线、实时营业时间、天气、酒店、日期活动。中国境内普通网络可达性待实测。
-- **展示版界面（2026-11-21）**：吸顶导航、Hero、发现墨尔本、行前准备、项目说明、我的行程抽屉已落地；规划器、数据快照和模型边界未改。见 [47 号](docs/47_SHOWCASE_UI.md)。
+- **展示版界面（2026-11-24）**：首页已收成上下文档（Hero → 行前准备 → 数据说明），去掉示例、三步和固定侧边索引；规划页改成单列，结果页以每天出发时间为主焦点。见 `DESIGN.md` 和 [决策记录](docs/decisions-functional-audit.md)。
 - 第一轮迭代的规划见 [40 号现状与范围](docs/40_BASELINE_AND_FIRST_ITERATION_SCOPE.md)、[39 号架构框架](docs/39_ARCHITECTURE_AND_RESUME_PROJECT_FRAMEWORK.md)、[43 号 30 题评测草案](docs/43_EVAL_TASKS_AND_ACCEPTANCE_PROTOCOL_DRAFT.md)；38–43 号是从正式归档复制进来的副本，文内链接仍指向归档路径。
 
 在线 Demo：<https://zfaye-b101.github.io/melbourne-tripagent/>（GitHub Pages，规则路径）
@@ -20,17 +64,24 @@
 
 ## 展示版界面
 
-在 `site/` 运行 `npm run dev` 后，首页是一次滚动展示：顶部导航跳到「规划行程 / 发现墨尔本 / 行前准备 / 项目说明」，Hero 右侧就是规划输入；「我的行程」抽屉复用必去/避开状态。发现区来自真实 40 个 POI，项目说明区列出链路、证据和限制。
+`site/` 的根路径是普通上下文档，不再用全屏横向场景或固定侧边索引：
 
-布局参考了 IV 小组作业的 R/Shiny 版本（`melbourne-group-source-20261022.zip`）的导航、右侧 My Trip 与三列规划思路，但没有迁移到 R/Shiny，也没有把规划器搬到服务端。设计取舍、文件清单和验收记录见 [47 号](docs/47_SHOWCASE_UI.md)。展示版已部署到 GitHub Pages；静态环境只走规则路径，云端理解需要 WorkBuddy 同源环境。
+- 首页：Hero → 行前准备 → 数据说明；手机导航在第二行。
+- 规划页：H1 + 需求面板单列，最大 1080px；生成后优先滚到“每日安排”。
+- 每日安排：每天以出发时间为主焦点，后面是路线、停靠点和来源。
+- 局部修改放在每日安排之后，先看行程再改。
 
-GitHub Pages 项目路径构建需要显式设置 base，否则根路径资源会在 `/melbourne-tripagent/` 下 404：
+视觉：cream / navy / brass 三色，标题用 serif，正文用 sans；没有示例行程、三步说明、嵌套卡和装饰动画。设计 token 见 `DESIGN.md`。
+
+构建与部署：
 
 ```bash
 cd site
 PAGES_BASE=/melbourne-tripagent/ npm run build
 # 将 dist/client 发布到 melbourne-tripagent 仓库的 gh-pages 分支
 ```
+
+静态导出下首页是 `index.html`，工具是 `plan.html`；官网 CTA 在构建时指向 `plan.html`，本地开发指向 `/plan`。
 
 ## 仓库与复现
 
@@ -56,6 +107,36 @@ cd site && npm run eval:baseline   # 规则路径，不调用模型；报告写�
 ```
 
 题集已定稿为 `mel-eval-30-v1`；冻结口径与 2026-11-20 基线见 [45 号](docs/45_EVAL_30_FREEZE_V1.md)，第一次结果与问题清单见 [44 号](docs/44_REPO_AND_RULES_BASELINE_2026-09-28.md)。
+
+
+### 规则 / 混合 / 纯模型三方评测
+
+```bash
+cd site
+EVAL_MODES=rules npm run eval:modes
+OLLAMA_MODEL=qwen3:8b EVAL_MODES=rules,hybrid,pure-model npm run eval:modes
+```
+
+同一份 30 题、同一套核心硬检查；报告与每次模型调用 JSONL 写到 `site/eval/reports/three-mode-*`。纯模型只输出受限 POI ID + 时间，不进入产品主路径；边界见 [50 号](docs/50_THREE_MODE_EVAL.md)。
+
+重复性：`EVAL_MODES=rules npm run eval:repeat`，结果写到 `site/eval/reports/repeatability-*`；真实模型双跑用 `EVAL_MODES=hybrid`，本轮 qwen3:8b 29/29 一致（42 次调用全部回退）。
+
+额外 10 条诊断例子（不进冻结 30 题）：`npm run eval:extension`，见 [53 号](docs/53_EXTENSION_EXAMPLES.md)。
+
+五维人工抽查 8/30：见 [54 号](docs/54_FIVE_DIM_SAMPLE.md)。模型回退诊断：见 [56 号](docs/56_MODEL_FALLBACK_DIAGNOSIS.md)。简历用结果索引：见 [57 号](docs/57_RESUME_RESULTS.md)。地点参考页核验：`npm run audit:sources`（36/40 已核验，4 个反爬/安全校验待复核）。无障碍字段与来源见 [55 号](docs/55_ACCESSIBILITY_SOURCES.md)。
+
+### 局部调整（开发用）
+
+结果页支持“选一个地点 + 一句话修改”。公开静态版是规则版，只保留确定性的“换一个”，不调用模型；本地开发可接回环 Ollama 做实验：
+
+```bash
+cd site
+VITE_LOCAL_ADJUSTMENT_URL=http://127.0.0.1:11434 \
+VITE_LOCAL_ADJUSTMENT_MODEL=qwen3:8b \
+npm run dev
+```
+
+模型只输出 `replace_stop`（day / stopPoiId / filters），planner 执行；不会直接改行程。云端/BFF 没有接入，也不要把 key 放前端。说明见 [51 号](docs/51_LOCAL_ADJUSTMENT.md)。
 
 ### 运行时配置热更新
 

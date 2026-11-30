@@ -165,7 +165,7 @@ export interface CloudLlmDraftAdapterOptions {
  * a directory that renames or drops models keeps working, and if every tier is
  * empty we report a fallback rather than inventing an id.
  */
-function selectModel(
+export function selectModel(
   models: readonly CloudLlmModelEntry[],
   preferredModelIds: readonly string[] = [],
 ): CloudLlmModelEntry | null {

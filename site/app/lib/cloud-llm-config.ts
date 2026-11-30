@@ -94,6 +94,17 @@ export function isCloudLlmParseConfigured(origin?: string): boolean {
 }
 
 let adapter: NluDraftAdapter | null = null;
+let cloudClient: CloudLlmClient | null = null;
+
+/** Shared SDK client; the page and adjustment feature must not create two. */
+export function resolveCloudLlmClient(): CloudLlmClient | null {
+  if (!isCloudLlmParseConfigured()) return null;
+  cloudClient ??= createWorkBuddyCloud({
+    endpoint: CLOUD_LLM_ENDPOINT,
+    publishableKey: CLOUD_LLM_PUBLISHABLE_KEY,
+  }) as CloudLlmClient;
+  return cloudClient;
+}
 
 /**
  * Create the cloud adapter once per page load. The SDK client holds the shared
@@ -101,11 +112,10 @@ let adapter: NluDraftAdapter | null = null;
  */
 export function resolveCloudLlmDraftAdapter(): NluDraftAdapter | null {
   if (!isCloudLlmParseConfigured()) return null;
+  const client = resolveCloudLlmClient();
+  if (!client) return null;
   adapter ??= createCloudLlmDraftAdapter({
-    client: createWorkBuddyCloud({
-      endpoint: CLOUD_LLM_ENDPOINT,
-      publishableKey: CLOUD_LLM_PUBLISHABLE_KEY,
-    }) as CloudLlmClient,
+    client,
     preferredModelIds: CLOUD_LLM_PREFERRED_MODELS,
     reasoningEffort: CLOUD_LLM_REASONING_EFFORT,
   });

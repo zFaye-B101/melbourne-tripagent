@@ -1,0 +1,255 @@
+/* Plan surface inherits the onepage world: cloud/ink/line + coral accent. */
+.plan-world {
+  --cloud: #fdfcfa;
+  --cloud-2: #fbf8f2;
+  --ink: #1e2230;
+  --green: #4f6b52;
+  --background: #fdfcfa;
+  --foreground: #1e2230;
+  --primary: #17233b;
+  --primary-foreground: #fdfcfa;
+  --border: #ece7dc;
+  --ring: #8c6a35;
+  --muted: #5b6470;
+  --accent: #8c6a35;
+  --accent-on-dark: #dcc08c;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.plan-world h1 {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', serif;
+  font-size: clamp(52px, 6vw, 80px);
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.plan-world .plan-secondary-title {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', serif;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.plan-world .plan-primary-title {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', serif;
+  font-size: clamp(44px, 4.4vw, 56px);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.plan-world .plan-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+}
+.plan-world .plan-day-lead {
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+}
+.plan-world .plan-day-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.plan-world .plan-day-start {
+  margin: 0.15rem 0 0.1rem;
+  color: var(--ink);
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', serif;
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+.plan-world .plan-day-head h3 {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', serif;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.plan-world .plan-stop-name {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.plan-world .plan-stop-time {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.plan-world h3 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.plan-world .plan-hero {
+  background: var(--ink);
+  color: var(--cloud);
+  border-color: rgba(246, 249, 250, .18);
+}
+.plan-world .plan-hero > div > div:first-child h1,
+.plan-world .plan-hero > div > div:first-child .text-slate-950 {
+  color: var(--cloud) !important;
+}
+.plan-world .plan-hero > div > div:first-child .text-slate-600 {
+  color: #c9d6d9 !important;
+}
+.plan-world .plan-hero .grid.max-w-lg {
+  border-color: rgba(246, 249, 250, .2);
+}
+.plan-world .plan-hero .grid.max-w-lg > div + div {
+  border-left-color: rgba(246, 249, 250, .2);
+}
+.plan-world .plan-hero .bg-slate-950 {
+  background: var(--cloud) !important;
+  color: var(--ink) !important;
+}
+.plan-world .plan-hero a[href="#about"] {
+  border-color: rgba(246, 249, 250, .35) !important;
+  background: transparent !important;
+  color: var(--cloud) !important;
+}
+.plan-world .plan-hero a[href="#about"]:hover {
+  background: rgba(246, 249, 250, .08) !important;
+}
+
+/* Hero facts are text, not six little cards. */
+.plan-world #plan .grid.max-w-lg {
+  gap: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.plan-world #plan .grid.max-w-lg > div {
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  padding: 0.9rem 0;
+}
+.plan-world #plan .grid.max-w-lg > div + div {
+  border-left: 1px solid var(--border);
+  padding-left: 0.9rem;
+}
+
+/* Request panel: no white floating shell, no blue ring/shadow. */
+.plan-world .plan-hero > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.plan-world .plan-request {
+  border: 1px solid rgba(246, 249, 250, .28);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--cloud);
+  color: var(--ink);
+  overflow: visible;
+}
+.plan-world .plan-request > div:first-child {
+  background: transparent;
+  border-color: var(--border);
+}
+.plan-world .plan-request > div:first-child > div > span:first-child {
+  background: var(--ink);
+  color: var(--cloud);
+}
+
+/* Day cards become editorial rows, not saturated blue blocks. */
+.plan-world .plan-day {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.plan-world .plan-day-head {
+  background: transparent;
+  color: var(--ink);
+  border-bottom: 1px solid var(--border);
+  padding-left: 0;
+  padding-right: 0;
+}
+.plan-world .plan-day-head .text-blue-100 {
+  color: var(--muted) !important;
+}
+.plan-world .plan-day-head button {
+  color: var(--ink);
+  border-color: var(--border);
+  background: transparent;
+}
+.plan-world .plan-day-head button:hover {
+  background: var(--cloud-2);
+  color: var(--ink);
+}
+.plan-world .plan-day-head .bg-emerald-400\/20 {
+  background: transparent;
+  color: var(--green);
+}
+
+/* One accent replaces the old spread of blue utilities. */
+.plan-world [class*="text-blue-7"],
+.plan-world [class*="text-blue-8"] {
+  color: var(--accent) !important;
+}
+.plan-world [class*="bg-blue-50"] {
+  background-color: var(--cloud-2) !important;
+}
+.plan-world [class*="bg-blue-700"],
+.plan-world [class*="bg-blue-800"] {
+  background-color: var(--ink) !important;
+  color: var(--cloud) !important;
+}
+.plan-world [class*="border-blue-1"],
+.plan-world [class*="border-blue-2"],
+.plan-world [class*="border-blue-3"] {
+  border-color: var(--border) !important;
+}
+
+/* A white band restores hierarchy without becoming a floating card. */
+.plan-world section.mt-4.scroll-mt-24 {
+  background: #fff;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 1.5rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 640px) {
+  .plan-world section.mt-4.scroll-mt-24 {
+    padding: 1rem;
+  }
+  .plan-world .plan-day-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.5rem 1rem;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+  .plan-world .plan-day-lead {
+    grid-column: 1;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .plan-world .plan-day-start {
+    margin: 0;
+    font-size: 52px;
+  }
+  .plan-world .plan-day-body {
+    grid-column: 1 / -1;
+  }
+  .plan-world .plan-day-head > button {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+  .plan-world .plan-day-head h3 {
+    font-size: 26px;
+  }
+}

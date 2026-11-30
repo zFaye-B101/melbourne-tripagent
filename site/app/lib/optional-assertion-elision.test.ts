@@ -15,6 +15,21 @@ function draft(): TripRequestDraftV2 {
 }
 
 describe('optional assertion elision', () => {
+  it('preserves known broad art interest while retaining an unresolved requirement and its evidence', () => {
+    const input = draft();
+    input.unresolvedPhrases = ['艺术优先', '晚一点出门'];
+    input.evidence = input.unresolvedPhrases.map((quote, itemIndex) => ({ path: '/unresolvedPhrases', quote, itemIndex, occurrence: 1 }));
+    const result = elideUnprovenOptionalAssertions(input, '墨尔本玩 2 天，艺术优先，晚一点出门');
+    expect(result.unresolvedPhrases).toEqual(['晚一点出门']);
+    expect(result.evidence).toEqual([{ path: '/unresolvedPhrases', quote: '晚一点出门', itemIndex: 0, occurrence: 1 }]);
+    expect(input.unresolvedPhrases).toHaveLength(2);
+  });
+  it.each(['不喜欢艺术', '艺术优先但只去免费的', '艺术优先，预算不确定'])('keeps compound or negative requirements: %s', (phrase) => {
+    const input = draft();
+    input.unresolvedPhrases = [phrase];
+    input.evidence = [{ path: '/unresolvedPhrases', quote: phrase, occurrence: 1, itemIndex: 0 }];
+    expect(elideUnprovenOptionalAssertions(input, `墨尔本玩 2 天，${phrase}`).unresolvedPhrases).toEqual([phrase]);
+  });
   it('elides only an ungrounded false family assertion and preserves the input', () => {
     const input = draft();
     input.family = false;

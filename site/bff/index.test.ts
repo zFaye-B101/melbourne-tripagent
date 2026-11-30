@@ -1,3 +1,4 @@
+import { POI_DATASET } from '../app/lib/planner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker, {
   deadlineMsForRequest,
@@ -70,7 +71,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       env,
@@ -94,7 +95,7 @@ describe('trip parse BFF', () => {
     const input = {
       text: '墨尔本玩三天',
       locale: 'zh-CN',
-      datasetVersion: 'mel-poi-v0.1-2026-09-14',
+      datasetVersion: POI_DATASET.dataVersion,
     };
     const call = (flag: 'true' | 'false') =>
       worker.fetch(
@@ -141,7 +142,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       { ...env, OPENAI_API_KEY: 'not-used', OPENAI_MODEL: 'not-used' },
@@ -156,7 +157,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -193,7 +194,7 @@ describe('trip parse BFF', () => {
           body: JSON.stringify({
             text: '墨尔本玩三天',
             locale: 'zh-CN',
-            datasetVersion: 'mel-poi-v0.1-2026-09-14',
+            datasetVersion: POI_DATASET.dataVersion,
           }),
         }),
         {
@@ -240,7 +241,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -285,7 +286,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text,
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -330,7 +331,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩 3 天，主要在市内，从 CBD 出发，每天早上十一点出发，轻松，喜欢室外、博物馆和美术馆、历史，少走路，避开人多，2 位成人，不使用优惠票，预算 A$500，一定去 NGV，不要去 SEA LIFE',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -360,7 +361,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩 3 天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -392,7 +393,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩两天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -432,7 +433,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩两天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -477,7 +478,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       {
@@ -507,7 +508,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       },
     );
@@ -534,7 +535,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
           model: 'browser-selected-model',
         }),
       }),
@@ -554,7 +555,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨尔本玩三天',
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       env,
@@ -581,7 +582,7 @@ describe('trip parse BFF', () => {
         body: JSON.stringify({
           text: '墨'.repeat(6_000),
           locale: 'zh-CN',
-          datasetVersion: 'mel-poi-v0.1-2026-09-14',
+          datasetVersion: POI_DATASET.dataVersion,
         }),
       }),
       env,

@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 
 import { assetUrl } from '@/app/lib/base-url';
 import './globals.css';
+import './onepage.css';
 
-const title = 'Melbourne TripAgent · 一句中文，排出能出发的墨尔本行程';
+const title = 'Melbourne TripAgent · 墨尔本 1–3 天行程';
 const description =
-  '面向第一次到访墨尔本的中文旅行者：先核对需求与来源，再用确定性规划器排出 1–3 天行程；地点、时间、费用和换点都有据可查。';
+  '住 CBD、玩 1–3 天？用一句中文排墨尔本行程：每天几点去哪、走多久、门票多少，哪些还要再确认。';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://zfaye-b101.github.io'),
   title,
   description,
   icons: {

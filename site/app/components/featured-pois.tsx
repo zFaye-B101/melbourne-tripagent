@@ -90,16 +90,16 @@ export function FeaturedPois({
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <p className="text-xs font-semibold text-blue-700">找点灵感</p>
+            <p className="text-xs font-semibold text-blue-700">地点推荐</p>
             <h2
               className="text-lg font-bold text-slate-950"
               id="featured-title"
             >
-              第一次来可以从这里选
+              精选地点
             </h2>
           </div>
-          <p className="text-xs text-slate-500">
-            10 个编辑精选 · 分类为项目整理，非实时热度
+          <p className="text-xs text-slate-600">
+            点一下“必去”或“避开”，排行程时会带上
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export function FeaturedPois({
                     <div className="relative">
                       <PoiVisual
                         className="aspect-[16/9] rounded-none sm:aspect-[16/7]"
-                        imageClassName="transition duration-500 group-hover:scale-[1.02]"
+                        imageClassName="transition-opacity duration-200 group-hover:opacity-90"
                         poi={poi}
                         sizes="(min-width: 1024px) 340px, (min-width: 640px) 48vw, 78vw"
                       />
@@ -165,14 +165,14 @@ export function FeaturedPois({
                     </div>
                     <div className="p-2.5">
                       <h3 className="font-bold text-slate-950">{poi.nameZh}</h3>
-                      <p className="truncate text-xs text-slate-500">
+                      <p className="truncate text-xs text-slate-600">
                         {poi.nameEn}
                       </p>
                       <p className="mt-1.5 line-clamp-2 min-h-10 text-sm leading-5 text-slate-700">
                         {shortSummary(poi)}
                       </p>
                       <a
-                        className="mt-1 block truncate text-xs text-slate-500 hover:text-blue-800 hover:underline"
+                        className="mt-1 block truncate text-xs text-slate-600 hover:text-blue-800 hover:underline"
                         href={media.sourcePageUrl}
                         rel="noreferrer"
                         target="_blank"

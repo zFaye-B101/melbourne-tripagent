@@ -13,7 +13,7 @@ import type {
   FareSnapshot,
   PoiDataset,
 } from './planner';
-import { applyPlannerRuntime, resetPlannerRuntime } from './planner';
+import { applyPlannerRuntime, resetPlannerRuntime, EXPERIENCE_FACETS, isValidIsoCalendarDate } from './planner';
 import {
   applyTripAdviceRuntime,
   resetTripAdviceRuntime,
@@ -114,6 +114,14 @@ function parsePoiDataset(value: unknown): PoiDataset {
     requiredString(poi, 'nameEn', `poi[${index}]`);
     requiredArray(poi, 'aliases', `poi[${index}]`);
     requiredArray(poi, 'tags', `poi[${index}]`);
+    if (poi.experienceProfile !== undefined) {
+      const profile = poi.experienceProfile;
+      if (!isRecord(profile)) throw new RuntimeConfigError(`poi[${index}].experienceProfile 必须是对象。`);
+      for (const key of ['primary', 'evidence', 'referenceUrl', 'reviewedAt']) requiredString(profile, key, `poi[${index}].experienceProfile`);
+      if (profile.basis !== 'reviewed_existing_snapshot' || typeof profile.natureObservation !== 'boolean'
+        || requiredArray(profile, 'facets', 'experienceProfile').some((facet) => !EXPERIENCE_FACETS.some((item) => item.id === facet)))
+        throw new RuntimeConfigError(`poi[${index}].experienceProfile 体验或依据格式无效。`);
+    }
   }
   return {
     ...value,
@@ -183,6 +191,16 @@ function parseAdviceSnapshot(value: unknown): VisitorAdviceSnapshot {
   if (!isRecord(value.qvm)) throw new RuntimeConfigError('advice.qvm 缺失。');
   if (!isRecord(value.transport))
     throw new RuntimeConfigError('advice.transport 缺失。');
+  if (value.closures !== undefined) {
+    for (const closure of requiredArray(value, 'closures', 'advice')) {
+      if (!isRecord(closure) || !isValidIsoCalendarDate(String(closure.date))
+        || !['user_provided', 'official'].includes(String(closure.source)))
+        throw new RuntimeConfigError('advice.closures 日期或来源无效。');
+      requiredString(closure, 'poiId', 'closure');
+      const evidence = requiredString(closure, 'evidence', 'closure');
+      if (closure.source === 'official' && !/^https:\/\//.test(evidence)) throw new RuntimeConfigError('官方闭馆依据必须包含 HTTPS 来源。');
+    }
+  }
   const closedWeekdays = value.qvm.closedWeekdays;
   if (
     !Array.isArray(closedWeekdays) ||

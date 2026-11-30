@@ -9,8 +9,9 @@
 import adviceSnapshot from '@/data/visitor-advice-v1.json';
 
 import type { PlannerResult } from './planner';
+import type { DatedClosure } from './visit-eligibility';
 
-export type VisitorAdviceSnapshot = typeof adviceSnapshot;
+export type VisitorAdviceSnapshot = typeof adviceSnapshot & { closures?: DatedClosure[] };
 
 export type AdviceSourceKey = keyof VisitorAdviceSnapshot['sources'];
 

@@ -1,11 +1,10 @@
 import { createDashscopeCompatibleProvider } from 'llm-gateway-kit';
 import type { NluDraftAdapter } from '../app/lib/nlu-contract';
 import {
-  EXTRACTION_PROMPT,
   normalizeProviderDraft,
-  PROMPT_VERSION,
   structuredDraftSchema,
 } from './provider-shared';
+import mvpPrompt from '../config/prompt.v2.11.json';
 
 export interface DashscopeProviderEnv {
   DASHSCOPE_API_KEY?: string;
@@ -53,7 +52,7 @@ export function createDashscopeAdapter(
         },
       });
       const result = await provider.generate({
-        systemPrompt: EXTRACTION_PROMPT,
+        systemPrompt: mvpPrompt.text,
         userText: input.text,
         schemaName: 'trip_request_draft_v2',
         jsonSchema: structuredDraftSchema(),
@@ -64,7 +63,7 @@ export function createDashscopeAdapter(
         return {
           ok: true,
           draft: normalizeProviderDraft(JSON.parse(result.outputText)),
-          promptVersion: PROMPT_VERSION,
+          promptVersion: mvpPrompt.version,
           datasetVersion: input.datasetVersion,
         };
       } catch {

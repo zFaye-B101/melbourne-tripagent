@@ -1,0 +1,11 @@
+{
+  "name": "tripagent-mvp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-mvp-site.mjs",
+    "build:pages": "node scripts/build-github-pages.mjs",
+    "dev": "npm --prefix site run dev",
+    "typecheck": "npm --prefix site run typecheck"
+  }
+}

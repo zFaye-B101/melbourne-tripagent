@@ -125,11 +125,31 @@ export function summarizeProposal(
       source: fieldSourceLabel(request.origin.source),
       evidence: request.origin.evidence,
     },
+    ...(request.firstDayOrigin
+      ? [
+          {
+            id: 'firstDayOrigin',
+            label: '第一天起点',
+            value: request.firstDayOrigin.label,
+            source: 'manual' as const,
+            evidence: request.firstDayOrigin.evidence,
+          },
+        ]
+      : []),
     {
       id: 'time',
-      label: '每天出发',
-      value: formatTime(request.dailyWindow.startMinutes),
-      source: fieldSourceLabel(request.dailyWindow.startSource),
+      label:
+        request.dailyWindow.firstDayStartMinutes != null
+          ? '第一天出发'
+          : '每天出发',
+      value: formatTime(
+        request.dailyWindow.firstDayStartMinutes ??
+          request.dailyWindow.startMinutes,
+      ),
+      source:
+        request.dailyWindow.firstDayStartMinutes != null
+          ? 'manual'
+          : fieldSourceLabel(request.dailyWindow.startSource),
       evidence: request.dailyWindow.evidence,
     },
     {
@@ -137,7 +157,7 @@ export function summarizeProposal(
       label: '节奏',
       value:
         request.pace === 'relaxed'
-          ? '轻松（2–3 个地点）'
+          ? (request.mvpProfile ? '轻松（每天 2 个地点）' : '轻松（2–3 个地点）')
           : request.pace === 'packed'
             ? '紧凑（约 4 个地点）'
             : '均衡（3–4 个地点）',
@@ -296,6 +316,13 @@ export function summarizeProposal(
         findEvidence(request.rawText, /(?:预算|budget)[^,，。；;\n]*/i),
     });
   }
+  for (const [index, slot] of (request.visitConfirmations ?? []).entries()) {
+    summary.push({
+      id: `visit-confirmation-${index}`, label: '固定场次（用户提供）',
+      value: `${slot.experience || '内容待补充'} · ${slot.date || '日期待补充'} · ${Number.isFinite(slot.startMinutes) ? formatTime(slot.startMinutes) : '开始待补充'}–${Number.isFinite(slot.endMinutes) ? formatTime(slot.endMinutes) : '结束待补充'} · ${slot.admissionConfirmed ? '入场条件已自查' : '入场待确认'}`,
+      source: 'manual', evidence: slot.evidence || null,
+    });
+  }
   const lodging = request.costAssumptions?.accommodation;
   if (lodging) {
     const perNight =
@@ -323,6 +350,10 @@ export function summarizeProposal(
       source: food.source === 'text' ? 'user' : 'manual',
       evidence: food.evidence,
     });
+  }
+  if (request.mvpProfile) {
+    summary.push({ id: 'mvp-scope', label: '默认方案', value: `两天${request.mvpProfile === 'art' ? '艺术' : '自然'}线 · 每天两处体验，含午餐、休息、返程`, source: 'agent_default', evidence: null });
+    if (request.mvpProfile === 'nature') summary.push({ id: 'nature-exhibitions', label: '付费自然展览', value: request.natureExhibitionsAccepted ? '已勾选接受，门票另计' : '请先勾选接受后再生成', source: request.natureExhibitionsAccepted ? 'manual' : 'needs_confirmation', evidence: null });
   }
   return summary;
 }

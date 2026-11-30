@@ -73,6 +73,26 @@ export function elideUnprovenOptionalAssertions(
     draft.evidence = draft.evidence.filter(
       (item) => !pathsToElide.has(item.path),
     );
+  // Broad art interest has no field in Draft v2. The normalizer already keeps
+  // it from the source; do not turn that known phrase into a clarification.
+  // Only exact positive phrases with real source evidence qualify. Unknown,
+  // negative and compound requirements remain unresolved.
+  const keptIndices: number[] = [];
+  draft.unresolvedPhrases.forEach((phrase, index) => {
+    const known = /^(?:艺术优先|喜欢艺术|艺术为主)$/.test(phrase)
+      && parsed.interests.includes('art') && rawText.includes(phrase)
+      && draft.evidence.some((item) => item.path === '/unresolvedPhrases'
+        && item.itemIndex === index && item.quote === phrase);
+    if (!known) keptIndices.push(index);
+  });
+  if (keptIndices.length !== draft.unresolvedPhrases.length) {
+    draft.unresolvedPhrases = keptIndices.map((index) => draft.unresolvedPhrases[index]);
+    draft.evidence = draft.evidence.flatMap((item) => {
+      if (item.path !== '/unresolvedPhrases') return [item];
+      const index = keptIndices.indexOf(item.itemIndex ?? -1);
+      return index < 0 ? [] : [{ ...item, itemIndex: index }];
+    });
+  }
   return draft;
 }
 

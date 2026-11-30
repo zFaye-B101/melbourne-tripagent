@@ -1,0 +1,121 @@
+{
+  "taskSetVersion": "mel-eval-extension-v1",
+  "frozenAt": "2026-11-21",
+  "status": "diagnostic",
+  "source": "P0 extension examples: paraphrase, airport, afternoon, family, unsupported geography",
+  "note": "Not part of mel-eval-30-v1; never merge into the frozen benchmark.",
+  "tasks": [
+    {
+      "id": "E01",
+      "kind": "改写",
+      "support": "supported",
+      "featureTag": "paraphrase",
+      "text": "住在市中心，玩两天，第一天中午十二点落地，想去市场和历史建筑，预算八百澳元。",
+      "expect": {
+        "days": 2,
+        "budgetCents": 80000
+      }
+    },
+    {
+      "id": "E02",
+      "kind": "机场",
+      "support": "supported",
+      "featureTag": "airport",
+      "text": "从机场直接去南十字，玩一天，行李多，少换乘，下午还想喝咖啡。",
+      "expect": {
+        "days": 1,
+        "originIncludes": "南十字"
+      }
+    },
+    {
+      "id": "E03",
+      "kind": "下午",
+      "support": "supported",
+      "featureTag": "afternoon",
+      "text": "住在 East Melbourne，下午一点才开始，只玩一天，别太赶。",
+      "expect": {
+        "days": 1,
+        "startAfterNoon": true
+      }
+    },
+    {
+      "id": "E04",
+      "kind": "家庭",
+      "support": "supported",
+      "featureTag": "family",
+      "text": "一家人带6岁小孩，玩两天，住 CBD，轻松点，想去公园和博物馆。",
+      "expect": {
+        "days": 2,
+        "childAges": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "E05",
+      "kind": "必去",
+      "support": "supported",
+      "featureTag": "must",
+      "text": "两天，住 Southbank，必去州立图书馆和 NGV International，别安排太满。",
+      "expect": {
+        "days": 2,
+        "mustIncludeText": [
+          "维多利亚州立图书馆",
+          "维多利亚国家美术馆"
+        ]
+      }
+    },
+    {
+      "id": "E06",
+      "kind": "预算",
+      "support": "supported",
+      "featureTag": "budget",
+      "text": "从 Docklands 出发，两天，预算 500 澳元，喜欢咖啡和市集。",
+      "expect": {
+        "days": 2,
+        "budgetCents": 50000
+      }
+    },
+    {
+      "id": "E07",
+      "kind": "模糊",
+      "support": "supported",
+      "featureTag": "vague",
+      "text": "就随便逛逛，别太累，两天吧。",
+      "expect": {
+        "days": 2
+      }
+    },
+    {
+      "id": "E08",
+      "kind": "冲突",
+      "support": "supported",
+      "featureTag": "conflict",
+      "text": "一天，住 CBD，必去联邦广场，又不想去联邦广场。",
+      "expect": {
+        "blocked": true
+      }
+    },
+    {
+      "id": "E09",
+      "kind": "范围",
+      "support": "unsupported",
+      "featureTag": "unsupported",
+      "text": "必去大洋路和企鹅岛，玩两天，住 CBD。",
+      "expect": {
+        "blocked": true
+      }
+    },
+    {
+      "id": "E10",
+      "kind": "机场",
+      "support": "supported",
+      "featureTag": "airport",
+      "text": "早上九点从机场开始玩一天，晚上还要赶飞机，别排太满。",
+      "expect": {
+        "days": 1,
+        "originIncludes": "Southern Cross"
+      }
+    }
+  ]
+}

@@ -23,6 +23,7 @@ const ARRAY_EVIDENCE_PATHS = new Set([
 export function normalizeProviderDraft(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const draft = value as Record<string, unknown>;
+  dropUnprovenNeutralDefaults(draft);
   if (Array.isArray(draft.evidence))
     draft.evidence = draft.evidence.map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
@@ -36,6 +37,62 @@ export function normalizeProviderDraft(value: unknown): unknown {
       return normalized;
     });
   return draft;
+}
+
+/**
+ * A neutral enum is the model's default, not a user statement. Local models often
+ * emit `venuePreference: "neutral"` or neutral facets without any evidence even
+ * when the input never mentioned the axis. Treat those values as unspecified so
+ * the evidence validator does not reject the whole draft over a non-fact.
+ */
+function dropUnprovenNeutralDefaults(draft: Record<string, unknown>): void {
+  const evidence = Array.isArray(draft.evidence)
+    ? (draft.evidence as Array<Record<string, unknown>>)
+    : [];
+  const has = (path: string) => evidence.some((item) => item.path === path);
+  if (draft.pace !== null && draft.pace !== undefined && !has('/pace'))
+    draft.pace = null;
+  if (draft.venuePreference === 'neutral' && !has('/venuePreference'))
+    draft.venuePreference = null;
+  const preferences = draft.experiencePreferences;
+  if (preferences && typeof preferences === 'object' && !Array.isArray(preferences)) {
+    for (const [facet, value] of Object.entries(preferences as Record<string, unknown>)) {
+      if (value === 'neutral' && !has(`/experiencePreferences/${facet}`))
+        (preferences as Record<string, unknown>)[facet] = null;
+    }
+  }
+  // A soft unhandled item without evidence is model noise, not a user constraint.
+  // Hard items stay, so an unproven hard requirement still rejects the draft.
+  if (Array.isArray(draft.unhandledRequirements)) {
+    const quoteText = (value: unknown) =>
+      typeof value === 'string' ? value.trim() : '';
+    const preferenceQuotes = new Set(
+      evidence
+        .filter((entry) => String(entry.path).startsWith('/experiencePreferences/'))
+        .map((entry) => quoteText(entry.quote))
+        .filter(Boolean),
+    );
+    draft.unhandledRequirements = (
+      draft.unhandledRequirements as Array<Record<string, unknown>>
+    ).filter((item, index) => {
+      const itemEvidence = evidence.find(
+        (entry) =>
+          entry.path === '/unhandledRequirements' &&
+          entry.itemIndex === index,
+      );
+      // An extracted preference is not an unresolved requirement; models often
+      // duplicate it into both places. Drop that duplicate, but keep unrelated
+      // hard constraints.
+      if (
+        item.kind === 'experience_preference' &&
+        itemEvidence &&
+        preferenceQuotes.has(quoteText(itemEvidence.quote))
+      )
+        return false;
+      if (item.hardness === 'hard') return true;
+      return Boolean(itemEvidence);
+    });
+  }
 }
 
 function strictifySchema(

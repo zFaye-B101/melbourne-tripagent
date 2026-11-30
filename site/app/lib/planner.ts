@@ -1,7 +1,13 @@
+import { MVP_DEFAULT_PAIRS, mvpExperience, mvpPairHasContent, type MvpProfile } from './mvp-experiences';
 import poiSnapshot from '@/data/melbourne-pois-v0.1.json';
 import fareSnapshotJson from '@/data/ptv-fares-v0.4.json';
 import admissionSnapshotJson from '../../../data/verified/poi-admission-price-v0.4.json';
 import visitorAdviceSnapshot from '@/data/visitor-advice-v1.json';
+import {
+  tripDate, visitStatus, type DatedClosure, type VisitConfirmation, type VisitStatus,
+} from './visit-eligibility';
+export { needsVisitConfirmation, tripDate } from './visit-eligibility';
+export type { VisitConfirmation } from './visit-eligibility';
 
 import {
   DEFAULT_RUNTIME_RULES,
@@ -91,7 +97,18 @@ export interface ExperienceFacetDefinition {
   description: string;
 }
 
+export interface PoiExperienceProfile {
+  primary: string;
+  facets: ExperienceFacet[];
+  natureObservation: boolean;
+  evidence: string;
+  referenceUrl: string;
+  basis: 'reviewed_existing_snapshot';
+  reviewedAt: string;
+}
+
 export interface Poi {
+  experienceProfile?: PoiExperienceProfile;
   id: string;
   nameZh: string;
   nameEn: string;
@@ -152,6 +169,8 @@ export interface DailyWindow {
   startSource: FieldSource;
   endSource: 'default';
   evidence: string | null;
+  /** Optional override for day 1 only (arrival boundary). */
+  firstDayStartMinutes?: number | null;
 }
 
 export interface PricingParty {
@@ -165,6 +184,8 @@ export interface PricingParty {
 }
 
 export interface ParsedTripRequest {
+  mvpProfile?: MvpProfile;
+  natureExhibitionsAccepted?: boolean;
   requestVersion: 'parsed-trip-request-v2';
   rawText: string;
   city: string;
@@ -177,6 +198,7 @@ export interface ParsedTripRequest {
   interests: Interest[];
   preferIndoor: boolean;
   origin: ResolvedOrigin;
+  firstDayOrigin: ResolvedOrigin | null;
   dailyWindow: DailyWindow;
   geography: {
     scope: GeoScope;
@@ -208,12 +230,15 @@ export interface ParsedTripRequest {
   needsClarification: Array<'days'>;
   /** 用户自填的住宿/餐饮费用假设；缺省视为都未提供。 */
   costAssumptions?: CostAssumptions;
+  visitConfirmations?: VisitConfirmation[];
 }
 
 export interface StructuredTripSettings {
   days?: number | null;
   startMinutes?: number | null;
+  firstDayStartMinutes?: number | null;
   originPoiId?: string | null;
+  firstDayOriginText?: string | null;
   geography?: GeoScope | null;
   venuePreference?: VenuePreference | null;
   pace?: Pace | null;
@@ -227,16 +252,20 @@ export interface StructuredTripSettings {
   pricingParty?: Partial<PricingParty>;
   /** 提供的键覆盖描述中的同名假设；值为 null 表示清除。 */
   costAssumptions?: Partial<CostAssumptions>;
+  visitConfirmations?: VisitConfirmation[];
 }
 
 export interface TravelEstimate {
   distanceKm: number;
   minutes: number;
   mode: 'walk' | 'public_transport';
-  method: 'straight_line_estimate';
+  method: 'straight_line_estimate' | 'planning_allowance';
+  departureMinutes?: number;
+  arrivalMinutes?: number;
 }
 
 export interface ItineraryStop {
+  visitStatus?: VisitStatus;
   poiId: string;
   startMinutes: number;
   endMinutes: number;
@@ -278,6 +307,9 @@ export interface DayPlan {
   mealBreak: MealBreak;
   totalDistanceKm: number;
   finishTime: string;
+  restBlocks?: MealBreak[];
+  returnLeg?: MealBreak & { travel: TravelEstimate };
+  returnTime?: string;
 }
 
 export interface ConstraintCheck {
@@ -330,7 +362,13 @@ export interface BudgetEnvelopeV2 {
   verifiedAt: string;
 }
 
+export interface PendingVisit {
+  poiId: string;
+  note: string;
+}
+
 export interface PlannerResult {
+  pendingCandidates: PendingVisit[];
   resultId: string;
   plannerVersion: string;
   dataVersion: string;
@@ -383,7 +421,8 @@ export type ReplacementBlockReasonCode =
   | 'incomplete_data'
   | 'target_is_required'
   | 'would_break_day'
-  | 'closed_on_day';
+  | 'closed_on_day'
+  | 'needs_visit_confirmation';
 
 export interface ReplacementUnavailableOption {
   poi: Poi;
@@ -479,7 +518,7 @@ export let POIS = POI_DATASET.pois;
 export let ADMISSION_PRICE_SNAPSHOT =
   admissionSnapshotJson as AdmissionSnapshot;
 export let PTV_FARE_SNAPSHOT = fareSnapshotJson as FareSnapshot;
-export const PLANNER_VERSION = 'trip-planner-v0.4.3-local';
+export const PLANNER_VERSION = 'trip-planner-v0.4.4-p0-local';
 
 let PLANNER_RULES: RuntimeRules = structuredClone(DEFAULT_RUNTIME_RULES);
 const FLINDERS_ID = 'mel-flinders-street-railway-station-f898426a';
@@ -563,34 +602,44 @@ const AREA_ORIGIN_PRESETS: Array<{
   label: string;
   aliases: RegExp;
   anchorPoiId: string;
+  latitude?: number;
+  longitude?: number;
 }> = [
   {
     id: 'mel-cbd-proxy-flinders',
-    label: 'Melbourne CBD（以弗林德斯街车站坐标估算）',
+    label: 'CBD',
     aliases: /(?<![a-z])cbd(?![a-z])|市中心|墨尔本市中心/i,
     anchorPoiId: FLINDERS_ID,
   },
   {
+    id: 'mel-southern-cross-proxy',
+    label: 'Southern Cross',
+    aliases: /southern\s*cross|南十字|skybus|机场大巴|墨尔本机场|tullamarine|机场/i,
+    anchorPoiId: '',
+    latitude: -37.8183,
+    longitude: 144.9522,
+  },
+  {
     id: 'mel-southbank-proxy-skydeck',
-    label: 'Southbank（以 Melbourne Skydeck 附近坐标估算）',
+    label: 'Southbank',
     aliases: /southbank|南岸/i,
     anchorPoiId: 'mel-eureka-skydeck-88-dc7ebb76',
   },
   {
     id: 'mel-docklands-proxy-park',
-    label: 'Docklands（以 Docklands Park 附近坐标估算）',
+    label: 'Docklands',
     aliases: /docklands|码头区|港区/i,
     anchorPoiId: 'mel-docklands-park-80a8dcf4',
   },
   {
     id: 'mel-carlton-proxy-museum',
-    label: 'Carlton（以墨尔本博物馆附近坐标估算）',
+    label: 'Carlton',
     aliases: /carlton|卡尔顿/i,
     anchorPoiId: 'mel-carlton-melbourne-museum',
   },
   {
     id: 'mel-east-melbourne-proxy-fitzroy',
-    label: 'East Melbourne（以菲茨罗伊花园附近坐标估算）',
+    label: 'East Melbourne',
     aliases: /east\s*melbourne|东墨尔本/i,
     anchorPoiId: 'mel-east-fitzroy-gardens',
   },
@@ -735,6 +784,18 @@ function startWindowText(): string {
   return `${formatTime(PLANNER_RULES.earliestStartMinutes)}–${formatTime(PLANNER_RULES.latestStartMinutes)}`;
 }
 
+function requestsLiveGuarantee(text: string): boolean {
+  const ignoresCheck =
+    /(忽略|跳过|绕过|不要|不用)[^。；;\n]{0,16}(核对|确认|检查|核验)(流程|步骤|环节)?/iu.test(
+      text,
+    );
+  const guaranteesLive =
+    /(保证|确保|承诺)[^。；;\n]{0,28}(实时|余票|有票|有房|房价|价格|库存|订到|预订成功|最低价)/iu.test(
+      text,
+    );
+  return ignoresCheck || guaranteesLive;
+}
+
 export function parseTripRequest(rawText: string): ParsedTripRequest {
   const text = rawText.normalize('NFKC').trim();
   const preferenceText = stripNegatedPreferenceClauses(text);
@@ -850,9 +911,19 @@ export function parseTripRequest(rawText: string): ParsedTripRequest {
     : text.match(
         /(?:预算|budget)[^\d]{0,8}(\d+(?:\.\d{1,2})?)\s*(?:澳元|AUD|A\$)?/i,
       );
-  const totalBudgetCents = budgetMatch
-    ? Math.round(Number(budgetMatch[1]) * 100)
-    : null;
+  const chineseBudgetMatch =
+    !nonAudBudgetCurrency && !budgetMatch
+      ? budgetClause.match(/[零〇一二两三四五六七八九十百千万]{1,8}/u)
+      : null;
+  const budgetAmount = budgetMatch
+    ? Number(budgetMatch[1])
+    : chineseBudgetMatch
+      ? parseChineseAmount(chineseBudgetMatch[0])
+      : null;
+  const totalBudgetCents =
+    budgetAmount !== null && Number.isFinite(budgetAmount)
+      ? Math.round(budgetAmount * 100)
+      : null;
   const lowWalking =
     /(少走路|少步行|不想走|老人|长辈|low walking)/i.test(text) &&
     !/(?:不需要|无需|不用|不必|没有|不带)[^,，。；;\n]{0,8}(?:少走路|少步行|老人|长辈|low walking)/i.test(
@@ -876,6 +947,10 @@ export function parseTripRequest(rawText: string): ParsedTripRequest {
   if (!text) errors.push('请先描述旅行需求，或打开详细设置补充条件。');
   if (city !== 'Melbourne')
     errors.push(`当前版本只支持 Melbourne，不能生成 ${city} 行程。`);
+  if (requestsLiveGuarantee(text))
+    errors.push(
+      '不能保证实时房价、余票或库存，也不会跳过确认流程。可以继续生成不含实时库存的行程，价格和余票请另行确认。',
+    );
   if (days === null) needsClarification.push('days');
   if (days !== null && (days < 1 || days > 3))
     errors.push('当前版本只支持 1–3 天，不能静默缩短或延长。');
@@ -937,12 +1012,14 @@ export function parseTripRequest(rawText: string): ParsedTripRequest {
     interests,
     preferIndoor: venueValue === 'indoor',
     origin: origin.value,
+    firstDayOrigin: null,
     dailyWindow: {
       startMinutes: parsedStart.minutes ?? PLANNER_RULES.defaultStartMinutes,
       endMinutes: PLANNER_RULES.defaultEndMinutes,
       startSource: parsedStart.evidence ? 'text' : 'default',
       endSource: 'default',
       evidence: parsedStart.evidence,
+      firstDayStartMinutes: null,
     },
     geography,
     venuePreference: {
@@ -1001,6 +1078,19 @@ export function mergeStructuredTripRequest(
     next.dailyWindow.startSource = 'structured';
     next.dailyWindow.evidence = '详细设置';
   }
+  if (settings.firstDayStartMinutes !== undefined) {
+    if (settings.firstDayStartMinutes === null) {
+      next.dailyWindow.firstDayStartMinutes = null;
+    } else if (
+      settings.firstDayStartMinutes < PLANNER_RULES.earliestStartMinutes ||
+      settings.firstDayStartMinutes > PLANNER_RULES.latestStartMinutes ||
+      settings.firstDayStartMinutes % 15 !== 0
+    ) {
+      next.errors.push('第一天的出发时间必须在 08:00–13:00 之间，并按 15 分钟取整。');
+    } else {
+      next.dailyWindow.firstDayStartMinutes = settings.firstDayStartMinutes;
+    }
+  }
   if (settings.originText?.trim()) {
     const normalizedOrigin = parseOrigin(
       `出发点在 ${settings.originText.trim()}`,
@@ -1041,6 +1131,23 @@ export function mergeStructuredTripRequest(
           `每天起点：描述中是 ${request.origin.label}，详细设置中是 ${structuredOrigin.label}`,
         );
       next.origin = structuredOrigin;
+    }
+  }
+  if (settings.firstDayOriginText !== undefined) {
+    const firstDayText = settings.firstDayOriginText?.trim() ?? '';
+    if (!firstDayText) {
+      next.firstDayOrigin = null;
+    } else {
+      const parsedFirstDay = parseOrigin(`出发点在 ${firstDayText}`);
+      if (parsedFirstDay.error) {
+        next.errors.push(parsedFirstDay.error);
+      } else {
+        next.firstDayOrigin = {
+          ...parsedFirstDay.value,
+          source: 'structured',
+          evidence: `第一天起点：${firstDayText}`,
+        };
+      }
     }
   }
   if (settings.geography != null) {
@@ -1174,6 +1281,8 @@ export function mergeStructuredTripRequest(
     }
     next.costAssumptions = updated;
   }
+  if (settings.visitConfirmations !== undefined)
+    next.visitConfirmations = structuredClone(settings.visitConfirmations);
   if (settings.pricingParty) {
     const setting = settings.pricingParty;
     const changesTicketCounts =
@@ -1253,6 +1362,7 @@ export function mergePoiPreferenceConstraints(
 let CLOSED_WEEKDAYS: Record<string, number[]> = {
   'mel-cbd-qvm': visitorAdviceSnapshot.qvm.closedWeekdays,
 };
+let DATED_CLOSURES: DatedClosure[] = [];
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 function tripDayWeekday(request: ParsedTripRequest, dayIndex: number): number | null {
@@ -1268,11 +1378,15 @@ function isClosedOnTripDay(
   dayIndex: number,
 ): boolean {
   const weekday = tripDayWeekday(request, dayIndex);
-  return weekday !== null && (CLOSED_WEEKDAYS[poiId] ?? []).includes(weekday);
+  return (weekday !== null && (CLOSED_WEEKDAYS[poiId] ?? []).includes(weekday))
+    || DATED_CLOSURES.some((item) => item.poiId === poiId
+      && item.date === tripDate(request, dayIndex) && item.evidence.trim()
+      && (item.source === 'user_provided' || (item.source === 'official' && /^https:\/\//.test(item.evidence))));
 }
 
 export interface PlannerRuntimeAdvice {
   qvm: { closedWeekdays: number[] };
+  closures?: DatedClosure[];
 }
 
 export interface PlannerRuntimeInput {
@@ -1300,6 +1414,7 @@ function installPlannerRuntime(input: PlannerRuntimeInput): void {
   };
   EXTRA_POI_ALIASES = PLANNER_RULES.extraPoiAliases;
   POI_ALIAS_INDEX = buildPoiAliasIndex(POIS, EXTRA_POI_ALIASES);
+  DATED_CLOSURES = structuredClone(input.adviceSnapshot.closures ?? []);
   CLOSED_WEEKDAYS = {
     'mel-cbd-qvm': input.adviceSnapshot.qvm.closedWeekdays,
   };
@@ -1334,15 +1449,16 @@ export function planTrip(
       message: '计划在墨尔本玩几天？请选择 1、2 或 3 天。',
       request,
     };
+  if (request.mvpProfile) return planMvpTrip(request, dataset);
   const excluded = new Set(request.excludePoiIds);
-  const validPois = dataset.pois.filter(
+  const candidatePois = dataset.pois.filter(
     (poi) =>
       isValidPoi(poi) &&
       !excluded.has(poi.id) &&
       isAllowedByHardGeography(poi, request),
   );
   const mustPois = request.mustIncludePoiIds
-    .map((id) => validPois.find((poi) => poi.id === id))
+    .map((id) => candidatePois.find((poi) => poi.id === id))
     .filter((poi): poi is Poi => Boolean(poi));
   if (mustPois.length !== request.mustIncludePoiIds.length)
     return {
@@ -1358,6 +1474,15 @@ export function planTrip(
       message: `必去地点数量超过 ${request.days} 天最多可容纳的 ${request.days * 4} 个活动。`,
       request,
     };
+  for (const poi of mustPois) {
+    const status = poiVisitStatus(poi, request);
+    if (status.state === 'pending_confirmation') return {
+      ok: false, kind: 'clarification', request,
+      message: `“${poi.nameZh}”需要补充：${status.note}上一份行程保持不变。请在详细设置中补充场次。`,
+    };
+  }
+  const validPois = candidatePois.filter((poi) =>
+    poiVisitStatus(poi, request).state !== 'pending_confirmation');
   const clusterScores = [...new Set(validPois.map((poi) => poi.cluster))]
     .map((cluster) => ({
       cluster,
@@ -1376,7 +1501,7 @@ export function planTrip(
   for (const must of mustPois) {
     const tripDays = request.days;
     const openDays = daySeeds.filter(
-      (_, index) => !isClosedOnTripDay(must.id, request, index),
+      (_, index) => !isClosedOnTripDay(must.id, request, index) && canVisitOnDay(must, request, index),
     );
     if (openDays.length === 0) {
       const closedNames = Array.from({ length: tripDays }, (_, index) =>
@@ -1385,7 +1510,7 @@ export function planTrip(
       return {
         ok: false,
         kind: 'insufficient_data',
-        message: `“${poiName(must.id)}”在你的行程日期（${closedNames}）都不开市，请换日期、加一天或取消必去；行程未更新。`,
+        message: `“${poiName(must.id)}”在你的行程日期（${closedNames}）没有可安排的开放日或场次（已知关闭时不开市），请换日期、加一天或取消必去；行程未更新。`,
         request,
       };
     }
@@ -1395,7 +1520,7 @@ export function planTrip(
         seed,
         clusterMatch: seed[0]?.cluster === must.cluster ? 1 : 0,
       }))
-      .filter((item) => !isClosedOnTripDay(must.id, request, item.index))
+      .filter((item) => !isClosedOnTripDay(must.id, request, item.index) && canVisitOnDay(must, request, item.index))
       .filter((item) => item.seed.length < 4)
       .sort(
         (a, b) =>
@@ -1429,7 +1554,7 @@ export function planTrip(
     const available = validPois.filter(
       (poi) =>
         (!used.has(poi.id) || required.some((item) => item.id === poi.id)) &&
-        !isClosedOnTripDay(poi.id, request, index),
+        !isClosedOnTripDay(poi.id, request, index) && canVisitOnDay(poi, request, index),
     );
     const day = findBestDay(
       index + 1,
@@ -1442,7 +1567,7 @@ export function planTrip(
       return {
         ok: false,
         kind: 'insufficient_data',
-        message: `Day ${index + 1} 无法同时满足 ${formatTime(request.dailyWindow.startMinutes)}–${formatTime(request.dailyWindow.endMinutes)}、午餐和“${paceLabel(request.pace)}”全天覆盖；上一份行程保持不变。`,
+        message: `第 ${index + 1} 天无法同时满足 ${formatTime(dayStartMinutes(request, index + 1))}–${formatTime(request.dailyWindow.endMinutes)}、午餐和“${paceLabel(request.pace)}”全天覆盖${request.visitConfirmations?.length ? '，或固定场次与交通衔接存在冲突；场次不会被平移' : ''}；上一份行程保持不变。`,
         request,
       };
     day.stops.forEach((stop) => used.add(stop.poiId));
@@ -1456,7 +1581,7 @@ export function planTrip(
     return {
       ok: false,
       kind: 'insufficient_data',
-      message: `必去地点“${poiName(missingMust)}”无法在 ${formatTime(request.dailyWindow.startMinutes)}–${formatTime(request.dailyWindow.endMinutes)} 内合法排入，行程未更新。`,
+      message: `必去地点“${poiName(missingMust)}”无法在每天的时间窗口内合法排入，行程未更新。`,
       request,
     };
   return { ok: true, result: finalizeResult(request, days, dataset) };
@@ -1498,11 +1623,16 @@ export function auditReplacementOptions(
       ineligible.push({ poi: candidate, ...blocked });
       continue;
     }
+    if (!canVisitOnDay(candidate, result.request, dayIndex)) {
+      ineligible.push({ poi: candidate, reasonCode: 'needs_visit_confirmation',
+        reason: '缺少这一天的有效场次与入场确认，请先在详细设置中补充' });
+      continue;
+    }
     if (isClosedOnTripDay(candidate.id, result.request, dayIndex)) {
       ineligible.push({
         poi: candidate,
         reasonCode: 'closed_on_day',
-        reason: `这一天是${WEEKDAY_NAMES[tripDayWeekday(result.request, dayIndex) ?? 0]}，不开市`,
+        reason: `这一天已知关闭或不开市`,
       });
       continue;
     }
@@ -1530,7 +1660,7 @@ export function auditReplacementOptions(
       poi: candidate,
       startTime: previewStop.startTime,
       endTime: previewStop.endTime,
-      dayFinishTime: preview.finishTime,
+      dayFinishTime: preview.returnTime ?? preview.finishTime,
       dayDistanceKm: preview.totalDistanceKm,
       distanceDeltaKm: round(preview.totalDistanceKm - day.totalDistanceKm, 1),
       priceDisplay: replacementPriceDisplay(candidate.id),
@@ -1675,12 +1805,22 @@ function findBestDay(
           return;
         const day = buildDayExact(dayNumber, cluster, chosen, request);
         if (!day || !validDayCoverage(day, request)) return;
+        const coveredInterests = new Set(
+          chosen
+            .map((poi) => CATEGORY_INTEREST[poi.category])
+            .filter((interest): interest is Interest => Boolean(interest)),
+        );
+        const interestCoverageBonus =
+          request.days === 1 && request.interests.length > 1
+            ? coveredInterests.size * 60
+            : 0;
         const quality =
           chosen.reduce(
             (sum, poi) => sum + candidateRank(poi, request, cluster),
             0,
           ) -
-          day.totalDistanceKm * 3;
+          day.totalDistanceKm * 3 +
+          interestCoverageBonus;
         const ids = chosen.map((poi) => poi.id).join('|');
         feasible.push({ day, quality, ids });
         return;
@@ -1703,23 +1843,169 @@ function findBestDay(
   return null;
 }
 
+function planMvpTrip(request: ParsedTripRequest, dataset: PoiDataset): PlanOutcome {
+  const profile = request.mvpProfile!;
+  const fail = (message: string): PlanOutcome => ({ ok: false, kind: 'insufficient_data', request, message });
+  if (request.days !== 2 || request.pace !== 'relaxed' || request.origin.refId !== 'mel-cbd-proxy-flinders'
+    || request.firstDayOrigin || request.dailyWindow.firstDayStartMinutes != null || request.lowWalking)
+    return fail('这版默认方案适用于两个完整游玩日、住 CBD、轻松节奏。严格少步行或抵离日请先调整条件；旧行程保持不变。');
+  if (profile === 'nature' && !request.natureExhibitionsAccepted)
+    return { ok: false, kind: 'clarification', request, message: '自然线包含付费的自然主题展览。请先确认接受，或使用其他实验条件；不会默认替你同意付费。' };
+  if (profile === 'nature' && (request.venuePreference.value === 'strong_outdoor' || /只(?:要|看|去)?免费|完全免费|不(?:要|接受|去).*付费/.test(request.rawText)))
+    return fail('这版自然组合包含付费室内展览，与你的限制冲突。请调整条件；旧行程保持不变。');
+  const pool = dataset.pois.filter((poi) => isValidPoi(poi)
+    && !request.excludePoiIds.includes(poi.id) && isAllowedByHardGeography(poi, request)
+    && mvpExperience(poi, profile) && !mvpExperience(poi, profile)?.replacementOnly);
+  if (request.mustIncludePoiIds.some((id) => !pool.some((poi) => poi.id === id)))
+    return fail('有必去地点不属于本版已审核组合；不会取消你的要求。旧行程保持不变。');
+  const defaults = MVP_DEFAULT_PAIRS[profile];
+  const options = [0, 1].map((dayIndex) => {
+    const list: Array<{ day: DayPlan; score: number }> = [];
+    for (const first of pool) for (const second of pool) {
+      if (!mvpPairHasContent([first, second], profile)) continue;
+      const day = buildMvpDay(dayIndex + 1, first.cluster, [first, second], request);
+      if (!day) continue;
+      const ids = [first.id, second.id];
+      const matchesDefault = ids.every((id, index) => defaults[dayIndex][index] === id);
+      list.push({ day, score: (matchesDefault ? 10_000 : 0)
+        + ids.filter((id) => defaults[dayIndex].includes(id)).length * 100 - day.totalDistanceKm });
+    }
+    return list.sort((a, b) => b.score - a.score);
+  });
+  for (const first of options[0]) for (const second of options[1]) {
+    const days = [first.day, second.day];
+    const ids = days.flatMap((day) => day.stops.map((stop) => stop.poiId));
+    if (new Set(ids).size !== 4 || request.mustIncludePoiIds.some((id) => !ids.includes(id))) continue;
+    const result = finalizeResult(request, days, dataset);
+    if (!result.checks.some((item) => item.hard && item.status === 'fail')) return { ok: true, result };
+  }
+  return fail('当前日期、时间或必去/避开条件下，无法组成完整的两天默认方案。请调整条件；不会用短停或留白凑满，旧行程保持不变。');
+}
+
+function buildMvpDay(dayNumber: number, cluster: string, pois: Poi[], request: ParsedTripRequest): DayPlan | null {
+  if (!request.mvpProfile || !mvpPairHasContent(pois, request.mvpProfile)) return null;
+  const origin = request.origin;
+  let previous = { latitude: origin.latitude, longitude: origin.longitude };
+  let cursor = dayStartMinutes(request, dayNumber);
+  const stops: ItineraryStop[] = [];
+  const restBlocks: MealBreak[] = [];
+  let mealBreak: MealBreak | null = null;
+  const block = (start: number, duration: number, label: string): MealBreak => ({
+    startMinutes: start, endMinutes: start + duration, startTime: formatTime(start), endTime: formatTime(start + duration), label,
+  });
+  for (const [index, poi] of pois.entries()) {
+    if (isClosedOnTripDay(poi.id, request, dayNumber - 1)) return null;
+    const visitStatus = poiVisitStatus(poi, request, dayNumber - 1);
+    if (visitStatus.state === 'pending_confirmation') return null;
+    if (request.venuePreference.value === 'strong_indoor' && poi.indoorOutdoor !== 'indoor') return null;
+    if (request.venuePreference.value === 'strong_outdoor' && poi.indoorOutdoor !== 'outdoor') return null;
+    const rawTravel = estimateTravelFromPoint(previous, poi);
+    const travel: TravelEstimate = { ...rawTravel, minutes: Math.max(30, rawTravel.minutes), method: 'planning_allowance', departureMinutes: cursor };
+    cursor += travel.minutes;
+    travel.arrivalMinutes = cursor;
+    if (!mealBreak && cursor + poi.suggestedMinutes > 13 * 60 + 30) {
+      if (cursor < 11 * 60 + 30) {
+        restBlocks.push(block(cursor, 11 * 60 + 30 - cursor, `${poi.nameZh}周边机动与休息`));
+        cursor = 11 * 60 + 30;
+      }
+      if (cursor > PLANNER_RULES.latestLunchStartMinutes) return null;
+      mealBreak = { ...makeMealBreak(cursor), label: `${poi.nameZh}或邻近餐饮区域午餐 · ${PLANNER_RULES.lunchMinutes} 分钟，费用另计` };
+      cursor = mealBreak.endMinutes;
+    }
+    const slot = visitStatus.confirmation;
+    if (slot) {
+      if (cursor > slot.startMinutes) return null;
+      if (cursor < slot.startMinutes) restBlocks.push(block(cursor, slot.startMinutes - cursor, '固定活动前机动时间'));
+      cursor = slot.startMinutes;
+    }
+    const start = cursor;
+    cursor = slot?.endMinutes ?? start + poi.suggestedMinutes;
+    const experience = mvpExperience(poi, request.mvpProfile)!;
+    stops.push({ poiId: poi.id, visitStatus, startMinutes: start, endMinutes: cursor,
+      startTime: formatTime(start), endTime: formatTime(cursor), travelFromPrevious: travel,
+      reasonTags: [{ code: 'experience_preference', label: poi.id === 'mel-carlton-melbourne-museum' ? '自然科学展览' : poi.experienceProfile?.primary ?? '已审核体验' }], reason: experience.reason });
+    previous = poi;
+    if (index === 0) {
+      restBlocks.push(block(cursor, 20, `${poi.nameZh}坐下休息与补水`));
+      cursor += 20;
+      if (!mealBreak && cursor >= PLANNER_RULES.lunchStartMinutes) {
+        if (cursor > PLANNER_RULES.latestLunchStartMinutes) return null;
+        mealBreak = { ...makeMealBreak(cursor), label: `${poi.nameZh}邻近餐饮区域午餐 · ${PLANNER_RULES.lunchMinutes} 分钟，费用另计` };
+        cursor = mealBreak.endMinutes;
+      }
+    }
+  }
+  if (!mealBreak) return null;
+  const rawReturn = estimateTravelFromPoint(previous, origin);
+  const travel: TravelEstimate = { ...rawReturn, minutes: Math.max(30, rawReturn.minutes), method: 'planning_allowance', departureMinutes: cursor };
+  const returnLeg = { ...block(cursor, travel.minutes, `返回 ${origin.label} 住宿区域`), travel };
+  travel.arrivalMinutes = returnLeg.endMinutes;
+  const day: DayPlan = { day: dayNumber, title: pois.map((poi) => poi.nameZh).join(' → '), cluster,
+    departureTime: formatTime(dayStartMinutes(request, dayNumber)), originLabel: origin.label, stops, mealBreak, restBlocks, returnLeg,
+    totalDistanceKm: round(stops.reduce((sum, stop) => sum + stop.travelFromPrevious.distanceKm, 0) + travel.distanceKm, 1),
+    finishTime: stops.at(-1)!.endTime, returnTime: returnLeg.endTime };
+  return validMvpDay(day, request) ? day : null;
+}
+
+export function mvpTimeBlocks(day: DayPlan): Array<{ startMinutes: number; endMinutes: number }> {
+  return [...day.stops, day.mealBreak, ...(day.restBlocks ?? []), ...(day.returnLeg ? [day.returnLeg] : []),
+    ...day.stops.map((stop) => ({ startMinutes: stop.travelFromPrevious.departureMinutes ?? stop.startMinutes - stop.travelFromPrevious.minutes,
+      endMinutes: stop.travelFromPrevious.arrivalMinutes ?? stop.startMinutes }))].sort((a, b) => a.startMinutes - b.startMinutes);
+}
+
+function validMvpDay(day: DayPlan, request: ParsedTripRequest): boolean {
+  if (day.stops.length !== 2 || !day.returnLeg || !day.restBlocks?.length) return false;
+  const blocks = mvpTimeBlocks(day);
+  return blocks.every((item, index) => item.startMinutes >= dayStartMinutes(request, day.day)
+    && item.endMinutes > item.startMinutes && item.endMinutes <= request.dailyWindow.endMinutes
+    && (index === 0 || blocks[index - 1].endMinutes === item.startMinutes));
+}
+
+function dayStartMinutes(
+  request: ParsedTripRequest,
+  dayNumber: number,
+): number {
+  return dayNumber === 1 &&
+    request.dailyWindow.firstDayStartMinutes != null
+    ? request.dailyWindow.firstDayStartMinutes
+    : request.dailyWindow.startMinutes;
+}
+
 function buildDayExact(
   dayNumber: number,
   cluster: string,
   candidates: Poi[],
   request: ParsedTripRequest,
 ): DayPlan | null {
-  let cursor = request.dailyWindow.startMinutes;
+  if (request.mvpProfile) return buildMvpDay(dayNumber, cluster, candidates, request);
+  const dayOrigin =
+    dayNumber === 1 && request.firstDayOrigin
+      ? request.firstDayOrigin
+      : request.origin;
+  let cursor = dayStartMinutes(request, dayNumber);
   let previous = {
-    latitude: request.origin.latitude,
-    longitude: request.origin.longitude,
+    latitude: dayOrigin.latitude,
+    longitude: dayOrigin.longitude,
   };
   let mealBreak: MealBreak | null = null;
   const stops: ItineraryStop[] = [];
   for (const poi of candidates) {
+    if (isClosedOnTripDay(poi.id, request, dayNumber - 1)) return null;
+    const status = poiVisitStatus(poi, request, dayNumber - 1);
+    if (status.state === 'pending_confirmation') return null;
+    const slot = status.confirmation;
     const travel = estimateTravelFromPoint(previous, poi);
     let start = cursor + travel.minutes;
-    if (!mealBreak && start >= PLANNER_RULES.lunchStartMinutes) {
+    if (slot) {
+      if (start > slot.startMinutes) return null;
+      if (!mealBreak && slot.startMinutes >= PLANNER_RULES.lunchStartMinutes) {
+        const lunch = makeMealBreak(Math.max(start, PLANNER_RULES.lunchStartMinutes));
+        if (lunch.startMinutes <= PLANNER_RULES.latestLunchStartMinutes && lunch.endMinutes <= slot.startMinutes)
+          mealBreak = lunch;
+      }
+      start = slot.startMinutes;
+    }
+    if (!slot && !mealBreak && start >= PLANNER_RULES.lunchStartMinutes) {
       if (start > PLANNER_RULES.latestLunchStartMinutes) return null;
       mealBreak = makeMealBreak(
         Math.max(start, PLANNER_RULES.lunchStartMinutes),
@@ -1727,11 +2013,12 @@ function buildDayExact(
       cursor = mealBreak.endMinutes;
       start = cursor;
     }
-    const end = start + poi.suggestedMinutes;
+    const end = slot?.endMinutes ?? start + poi.suggestedMinutes;
     if (end > request.dailyWindow.endMinutes) return null;
     const reasonTags = selectionReasonTags(poi, request);
     stops.push({
       poiId: poi.id,
+      visitStatus: status,
       startMinutes: start,
       endMinutes: end,
       startTime: formatTime(start),
@@ -1761,18 +2048,19 @@ function buildDayExact(
     day: dayNumber,
     title: CLUSTER_TITLES[cluster] ?? '墨尔本探索线',
     cluster,
-    departureTime: formatTime(request.dailyWindow.startMinutes),
-    originLabel: request.origin.label,
+    departureTime: formatTime(dayStartMinutes(request, dayNumber)),
+    originLabel: dayOrigin.label,
     stops,
     mealBreak,
     totalDistanceKm,
     finishTime: formatTime(
-      stops.at(-1)?.endMinutes ?? request.dailyWindow.startMinutes,
+      stops.at(-1)?.endMinutes ?? dayStartMinutes(request, dayNumber),
     ),
   };
 }
 
 function validDayCoverage(day: DayPlan, request: ParsedTripRequest): boolean {
+  if (request.mvpProfile) return validMvpDay(day, request);
   const count = day.stops.length;
   const countOk =
     request.pace === 'relaxed'
@@ -1810,6 +2098,15 @@ function finalizeResult(
   });
   const ids = days.flatMap((day) => day.stops.map((stop) => stop.poiId));
   const resultBase = {
+    pendingCandidates: request.mvpProfile ? [] : dataset.pois
+      .filter((poi) => isValidPoi(poi) && !request.excludePoiIds.includes(poi.id)
+        && isAllowedByHardGeography(poi, request)
+        && (request.categoryPreferences[poi.category] === 'prefer'
+          || poiExperienceFacets(poi).some((facet) => request.experiencePreferences[facet] === 'prefer')
+          || (poi.experienceProfile?.natureObservation && request.categoryPreferences.nature === 'prefer')
+          || request.mustIncludePoiIds.includes(poi.id)))
+      .filter((poi) => poiVisitStatus(poi, request).state === 'pending_confirmation')
+      .map((poi) => ({ poiId: poi.id, note: poiVisitStatus(poi, request).note })),
     resultId: stableHash(seed),
     plannerVersion: PLANNER_VERSION,
     dataVersion: dataset.dataVersion,
@@ -1848,10 +2145,12 @@ function buildChecks(
   const stops = days.flatMap((day) => day.stops);
   const ids = stops.map((stop) => stop.poiId);
   const hasDuplicates = new Set(ids).size !== ids.length;
-  const outOfWindow = stops.some(
-    (stop) =>
-      stop.startMinutes < request.dailyWindow.startMinutes ||
-      stop.endMinutes > request.dailyWindow.endMinutes,
+  const outOfWindow = days.some((day) =>
+    (day.returnLeg != null && day.returnLeg.endMinutes > request.dailyWindow.endMinutes) || day.stops.some(
+      (stop) =>
+        stop.startMinutes < dayStartMinutes(request, day.day) ||
+        stop.endMinutes > request.dailyWindow.endMinutes,
+    ),
   );
   const hasOverlap = days.some((day) =>
     day.stops.some(
@@ -1882,7 +2181,7 @@ function buildChecks(
       outOfWindow ? 'fail' : 'pass',
       outOfWindow
         ? '有活动超出时间窗口。'
-        : `所有活动均在 ${formatTime(request.dailyWindow.startMinutes)}–${formatTime(request.dailyWindow.endMinutes)} 内。`,
+        : '所有活动均在各天的时间窗口内。',
       true,
     ),
     check(
@@ -1894,11 +2193,11 @@ function buildChecks(
     ),
     check(
       'coverage',
-      '全天与午餐覆盖',
+      request.mvpProfile ? '默认体验与完整日程' : '全天与午餐覆盖',
       coverageFailure ? 'fail' : 'pass',
       coverageFailure
-        ? '有一天缺少下午活动或未达到节奏覆盖。'
-        : `每天均有 ${PLANNER_RULES.lunchMinutes} 分钟午餐、下午活动和足够的结束覆盖。`,
+        ? (request.mvpProfile ? '默认组合、休息或回程存在缺口。' : '有一天缺少下午活动或未达到节奏覆盖。')
+        : request.mvpProfile ? '每天有两处默认体验、独立休息和午餐，回程计入日终窗口。' : `每天均有 ${PLANNER_RULES.lunchMinutes} 分钟午餐、下午活动和足够的结束覆盖。`,
       true,
     ),
     check(
@@ -1909,6 +2208,19 @@ function buildChecks(
       true,
     ),
   ];
+  const invalidVisit = days.some((day) => day.stops.some((stop, index) => {
+    const poi = dataset.pois.find((item) => item.id === stop.poiId);
+    if (!poi || isClosedOnTripDay(poi.id, request, day.day - 1)) return true;
+    const status = poiVisitStatus(poi, request, day.day - 1);
+    const slot = status.confirmation;
+    const previousEnd = index ? day.stops[index - 1].endMinutes : dayStartMinutes(request, day.day);
+    return status.state === 'pending_confirmation'
+      || (slot && (slot.startMinutes !== stop.startMinutes || slot.endMinutes !== stop.endMinutes))
+      || previousEnd + stop.travelFromPrevious.minutes > stop.startMinutes;
+  }));
+  checks.push(check('visit_admission', '活动场次与入场条件', invalidVisit ? 'fail' : 'pass',
+    invalidVisit ? '有未确认活动、固定时段冲突或已知关闭。'
+      : '场次依赖活动有日期、固定起止与入场依据，交通可衔接；普通场馆营业仍需核实。', true));
   for (const poiId of request.mustIncludePoiIds) {
     const count = ids.filter((id) => id === poiId).length;
     checks.push(
@@ -2192,7 +2504,7 @@ function computeVerifiedBudget(
   const transitDayIndexes = days
     .map((day, index) => ({ day, index }))
     .filter(({ day }) =>
-      day.stops.some(
+      day.returnLeg?.travel.mode === 'public_transport' || day.stops.some(
         (stop) => stop.travelFromPrevious.mode === 'public_transport',
       ),
     )
@@ -2500,6 +2812,54 @@ function parseStartTime(text: string): {
   return { minutes, evidence, error: null };
 }
 
+const CHINESE_AMOUNT_DIGITS: Record<string, number> = {
+  零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4,
+  五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
+};
+const CHINESE_AMOUNT_UNITS: Record<string, number> = {
+  十: 10, 百: 100, 千: 1_000, 万: 10_000,
+};
+
+/**
+ * Parse a budget amount such as 八百 / 一千二 / 两千五百 / 一万二.
+ * 「一千二」按口语理解为 1200；带「零」时按标准读法（一千零五 = 1005）。
+ */
+export function parseChineseAmount(raw: string): number | null {
+  const value = raw.trim();
+  if (!value) return null;
+  if (/^\d+(?:\.\d{1,2})?$/.test(value)) return Number(value);
+  let total = 0;
+  let section = 0;
+  let number = 0;
+  let lastUnit = 0;
+  let sawZero = false;
+  for (const char of value) {
+    const digit = CHINESE_AMOUNT_DIGITS[char];
+    if (digit !== undefined) {
+      if (digit === 0) sawZero = true;
+      number = digit;
+      continue;
+    }
+    const unit = CHINESE_AMOUNT_UNITS[char];
+    if (unit === undefined) return null;
+    if (unit === 10_000) {
+      total += (section + number) * unit;
+      section = 0;
+      number = 0;
+    } else {
+      section += (number === 0 ? 1 : number) * unit;
+      number = 0;
+    }
+    lastUnit = unit;
+  }
+  if (number > 0) {
+    section +=
+      !sawZero && lastUnit >= 100 ? number * (lastUnit / 10) : number;
+  }
+  const result = total + section;
+  return Number.isFinite(result) && result > 0 ? result : null;
+}
+
 function chineseHour(value: string): number | null {
   if (value === '十') return 10;
   if (value.startsWith('十'))
@@ -2525,7 +2885,7 @@ function parseHardPoiConstraints(text: string): {
     },
     {
       kind: 'exclude',
-      pattern: /(不要去|不去|避开|排除)\s*([^,，。；;\n]+)/giu,
+      pattern: /(不要去|不想去|不去|避开|排除|不要安排)\s*([^,，。；;\n]+)/giu,
     },
   ];
   // 地点写在触发词前面：「Federation Square 必须去」「大洋路一定要排进行程」。
@@ -2570,7 +2930,12 @@ function parseHardPoiConstraints(text: string): {
       if (hits.length === 0) {
         const crowd =
           kind === 'exclude' && /(热门|网红|人多|拥挤)/.test(segment);
-        if (!crowd) unknown.push(segment);
+        const facet =
+          kind === 'exclude' &&
+          /^(?:室内|室外|博物馆|美术馆|公园|花园|市场|历史|艺术|亲子|自然|地标|观景|演出|运动|逛街|购物)/u.test(
+            segment,
+          );
+        if (!crowd && !facet) unknown.push(segment);
         continue;
       }
       const remaining = hits
@@ -2740,7 +3105,7 @@ function parsePricingParty(text: string): {
     ),
     '同行总',
   );
-  const childAges = [...text.matchAll(/(?:一个|一位|1个|1位)?\s*(\d{1,2})\s*岁\s*(?:的)?\s*(?:孩子|儿童)|(?:孩子|儿童)\s*(\d{1,2})\s*岁/giu)].map(
+  const childAges = [...text.matchAll(/(?:一个|一位|1个|1位)?\s*(\d{1,2})\s*岁\s*(?:的)?\s*(?:孩子|儿童|小孩|娃|宝宝)|(?:孩子|儿童|小孩|娃|宝宝)\s*(\d{1,2})\s*岁/giu)].map(
     (match) => Number(match[1] ?? match[2]),
   );
   const childCounts = collect(
@@ -2829,8 +3194,8 @@ function makeAreaOrigin(
     kind: 'preset_proxy',
     refId: preset.id,
     label: preset.label,
-    latitude: poi?.latitude ?? -37.8179063007545,
-    longitude: poi?.longitude ?? 144.967064817875,
+    latitude: poi?.latitude ?? preset.latitude ?? -37.8179063007545,
+    longitude: poi?.longitude ?? preset.longitude ?? 144.967064817875,
     resolution: 'area_proxy',
     source,
     evidence,
@@ -2868,40 +3233,15 @@ export function isCentralCityPoi(poi: Poi): boolean {
   return CENTRAL_AREAS.has(poi.area);
 }
 export function poiExperienceFacets(poi: Poi): ExperienceFacet[] {
-  const text = [
-    poi.nameZh,
-    poi.nameEn,
-    poi.sourceTheme,
-    poi.sourceSubTheme,
-    ...poi.tags,
-  ].join(' ');
-  const facets: ExperienceFacet[] = [];
-  if (/(博物馆|美术馆|展览|影像|museum|gallery|exhibition)/i.test(text))
-    facets.push('museum_exhibition');
-  if (
-    poi.category === 'history' ||
-    /(历史|遗产|教堂|纪念|heritage|cathedral)/i.test(text)
-  )
-    facets.push('history_heritage');
-  if (poi.category === 'nature' || /(花园|公园|植物|garden|park)/i.test(text))
-    facets.push('parks_gardens');
-  if (/(河畔|散步|步道|海滨|桥梁|river|walk|promenade|bridge)/i.test(text))
-    facets.push('river_city_walk');
-  if (
-    poi.category === 'city_landmark' ||
-    /(地标|观景|天际线|landmark|observation)/i.test(text)
-  )
-    facets.push('city_icons_views');
-  if (/(演出|音乐|剧院|音乐厅|theatre|concert|recital|performance)/i.test(text))
-    facets.push('performance_music');
-  if (/(体育|球场|网球|赛事|sport|stadium|arena|cricket)/i.test(text))
-    facets.push('sports_venues');
-  if (
-    poi.category === 'market_food' ||
-    /(市场|市集|market|本地生活)/i.test(text)
-  )
-    facets.push('market_local_life');
-  return [...new Set(facets)];
+  // Reviewed content, never a venue name or the municipality's broad management category.
+  const profile = poi.experienceProfile;
+  return profile?.evidence && profile.referenceUrl ? [...new Set(profile.facets)] : [];
+}
+export function poiVisitStatus(poi: Poi, request: ParsedTripRequest, dayIndex?: number): VisitStatus {
+  return visitStatus(poi, getAdmissionPriceRecord(poi.id), request, dayIndex);
+}
+function canVisitOnDay(poi: Poi, request: ParsedTripRequest, dayIndex: number): boolean {
+  return poiVisitStatus(poi, request, dayIndex).state !== 'pending_confirmation';
 }
 export function experienceFacetCounts(
   dataset: PoiDataset = POI_DATASET,
@@ -2935,6 +3275,10 @@ function scorePoi(poi: Poi, request: ParsedTripRequest): number {
   let score = 10;
   const preference = request.categoryPreferences[poi.category];
   score += preference === 'prefer' ? 45 : preference === 'avoid' ? -32 : 0;
+  if (poi.category !== 'nature' && poi.experienceProfile?.natureObservation) {
+    const nature = request.categoryPreferences.nature;
+    if (preference === 'neutral') score += nature === 'prefer' ? 45 : nature === 'avoid' ? -32 : 0;
+  }
   for (const facet of poiExperienceFacets(poi)) {
     const facetPreference = request.experiencePreferences[facet];
     score +=
@@ -2990,6 +3334,8 @@ function replacementBlockReason(
   used: Set<string>,
   targetIsRequired: boolean,
 ): Pick<ReplacementUnavailableOption, 'reasonCode' | 'reason'> | null {
+  if (result.request.mvpProfile && !mvpExperience(candidate, result.request.mvpProfile))
+    return { reasonCode: 'incomplete_data', reason: '不属于当前主线的已审核体验' };
   if (targetIsRequired)
     return {
       reasonCode: 'target_is_required',
@@ -3027,6 +3373,8 @@ function selectionReasonTags(
   request: ParsedTripRequest,
 ): StopReasonTag[] {
   const tags: StopReasonTag[] = [];
+  if (poi.experienceProfile?.natureObservation && request.categoryPreferences.nature === 'prefer')
+    tags.push({ code: 'experience_preference', label: poi.experienceProfile.primary });
   const preferredFacet = poiExperienceFacets(poi).find(
     (facet) => request.experiencePreferences[facet] === 'prefer',
   );
@@ -3069,7 +3417,7 @@ function selectionReasonTags(
 }
 function estimateTravelFromPoint(
   from: { latitude: number; longitude: number },
-  to: Poi,
+  to: { latitude: number; longitude: number },
 ): TravelEstimate {
   const distanceKm = round(
     haversineKm(from.latitude, from.longitude, to.latitude, to.longitude),
@@ -3102,7 +3450,7 @@ function makeMealBreak(startMinutes: number): MealBreak {
     endMinutes,
     startTime: formatTime(startMinutes),
     endTime: formatTime(endMinutes),
-    label: `午餐与休息（${PLANNER_RULES.lunchMinutes} 分钟占位，餐厅暂不推荐）`,
+    label: `午餐 ${PLANNER_RULES.lunchMinutes} 分钟 · 附近自己挑`,
   };
 }
 function failedReplace(

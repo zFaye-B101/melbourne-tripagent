@@ -1,7 +1,5 @@
 {
-  "d1": null,
+  "d1": "DB",
   "r2": null,
-  "static": {
-    "directory": "dist/client"
-  }
+  "project_id": "appgprj_6b0c475026a08191bde7262d5ccc30f2"
 }

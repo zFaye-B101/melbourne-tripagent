@@ -1,54 +1,47 @@
-import { Backpack, ExternalLink, ShoppingBag, TramFront } from 'lucide-react';
+import { CalendarClock, CloudSun, ExternalLink, Plane, TramFront } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 
 const CARDS = [
   {
     icon: TramFront,
-    title: '交通避坑',
-    body: '有公共交通路段时，提示 myki、感应刷卡、免费电车区和半价政策的适用范围，并附官方来源。',
-    tag: '按实际路线触发',
+    title: 'Myki 和电车',
+    body: '电车、火车、公交都要刷 myki；机场 SkyBus 不能刷 myki。免费电车区只在 CBD 一部分，跨出去要刷。',
   },
   {
-    icon: Backpack,
-    title: '行李清单',
-    body: '按南半球季节、天数、同行人和步行强度列清单，每一项都写清楚为什么建议带。',
-    tag: '不是天气预报',
+    icon: Plane,
+    title: '机场进城',
+    body: 'Tullamarine 坐 SkyBus 到 Southern Cross，约 30–40 分钟；另买票，落地后留出入境和取行李时间。',
   },
   {
-    icon: ShoppingBag,
-    title: '购物建议',
-    body: '说清楚可以买什么、去哪类地方找，以及出发前要再核对什么；不保证库存、价格或退税资格。',
-    tag: '不替商家承诺',
+    icon: CalendarClock,
+    title: '预约和门票',
+    body: '旧墨尔本监狱、移民博物馆、特殊展览，出发前看官网；市场不用订，但营业日要查。',
+  },
+  {
+    icon: CloudSun,
+    title: '天气和走路',
+    body: '一天四季，带防风外套和防晒；走路多，穿舒服的鞋。',
   },
 ];
 
 export function PreparePreview() {
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {CARDS.map((card) => (
         <article
           className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           key={card.title}
         >
-          <div className="flex items-center justify-between gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-teal-800">
-              <card.icon aria-hidden="true" className="size-5" />
-            </span>
-            <Badge
-              className="border-slate-200 bg-slate-50 text-slate-500"
-              variant="outline"
-            >
-              {card.tag}
-            </Badge>
-          </div>
+          <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <card.icon aria-hidden="true" className="size-5" />
+          </span>
           <h3 className="mt-4 text-lg font-bold text-slate-950">{card.title}</h3>
           <p className="mt-2 text-sm leading-6 text-slate-600">{card.body}</p>
         </article>
       ))}
       <p className="md:col-span-3">
         <a
-          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
           href="https://transport.vic.gov.au/plan-a-journey/visitors-to-victoria"
           rel="noreferrer"
           target="_blank"

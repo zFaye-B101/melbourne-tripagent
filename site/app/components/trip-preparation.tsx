@@ -12,9 +12,9 @@ import {
 } from '@/app/lib/trip-advice';
 
 const STATUS_LABEL: Record<AdviceStatus, string> = {
-  verified: '官方信息摘要',
-  stale: '已过复核日期，请看官网',
-  project_rule: '本站通用建议',
+  verified: '官方信息',
+  stale: '需查官网',
+  project_rule: '一般建议',
 };
 
 function SourceLinks({ sources }: { sources: AdviceSource[] }) {
@@ -49,7 +49,7 @@ function Card({ card, verifiedAt }: { card: AdviceCard; verifiedAt: string }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-semibold text-slate-950">{card.title}</p>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
             card.status === 'stale'
               ? 'bg-red-100 text-red-800'
               : card.status === 'verified'
@@ -62,7 +62,7 @@ function Card({ card, verifiedAt }: { card: AdviceCard; verifiedAt: string }) {
         </span>
       </div>
       <p className="mt-1 text-sm leading-6 text-slate-800">{card.body}</p>
-      <p className="mt-1 text-xs leading-5 text-slate-600">为什么提醒你：{card.trigger}</p>
+      <p className="mt-1 text-xs leading-5 text-slate-600">提醒原因：{card.trigger}</p>
       <SourceLinks sources={card.sources} />
     </li>
   );
@@ -86,10 +86,10 @@ function Group({
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 font-semibold text-slate-900">
         {icon}
         {title}
-        <span className="text-sm font-normal text-slate-500">{count} 条</span>
+        <span className="text-sm font-normal text-slate-600">{count} 条</span>
         {highCount > 0 ? (
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-            {highCount} 条要特别留意
+            {highCount} 条要留意
           </span>
         ) : null}
       </summary>
@@ -111,11 +111,11 @@ export function TripPreparation({ result }: { result: PlannerResult }) {
             className="mt-1 text-xl font-bold tracking-tight text-slate-950"
             id="prep-title"
           >
-            按这份行程要注意的事
+            行前准备
           </h2>
         </div>
-        <p className="text-xs text-slate-500">
-          随行程更新 · 资料版本 {advice.snapshotVersion}
+        <p className="text-xs text-slate-600">
+          点开看详情
         </p>
       </div>
       <div className="mt-3 grid gap-2">
@@ -124,7 +124,7 @@ export function TripPreparation({ result }: { result: PlannerResult }) {
             count={advice.transport.length}
             highCount={high(advice.transport)}
             icon={<TramFront aria-hidden="true" className="size-4 text-blue-700" />}
-            title="交通避坑"
+            title="交通"
           >
             <ul className="grid gap-2">
               {advice.transport.map((card) => (
@@ -134,7 +134,7 @@ export function TripPreparation({ result }: { result: PlannerResult }) {
           </Group>
         ) : (
           <p className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
-            交通避坑：这份行程目前都按步行安排，没有需要刷卡乘车的路段。
+            这份行程目前都按步行安排，没有需要刷卡乘车的路段。
           </p>
         )}
         <Group
@@ -170,7 +170,7 @@ export function TripPreparation({ result }: { result: PlannerResult }) {
             count={advice.shopping.length}
             highCount={high(advice.shopping)}
             icon={<ShoppingBag aria-hidden="true" className="size-4 text-blue-700" />}
-            title="购物"
+            title="购物建议"
           >
             <ul className="grid gap-2">
               {advice.shopping.map((card) => (

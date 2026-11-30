@@ -12,6 +12,7 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   '00000000-0000-4000-8000-000000000000';
 
 const { d1, r2 } = hostingConfig;
+const githubPages = process.env.TRIPAGENT_TARGET === 'github-pages';
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
@@ -142,6 +143,9 @@ export default defineConfig(async () => {
     // This public value may contain only the HTTPS Parse API address. Provider
     // keys stay in the BFF's secret store and are never bundled into the site.
     define: {
+      __TRIP_PARSE_SAME_ORIGIN__: !githubPages,
+      __TRIP_PARSE_AI_DEFAULT__: true,
+      __TRIP_STATIC_EXPORT__: githubPages,
       __TRIP_PARSE_BFF_URL__: JSON.stringify(
         publicParseEndpoint(process.env.VITE_TRIP_PARSE_BFF_URL),
       ),
@@ -158,6 +162,7 @@ export default defineConfig(async () => {
       vinext(),
       sites(),
       cloudflare({
+        inspectorPort: false,
         viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
         config: localBindingConfig,
       }),

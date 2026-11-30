@@ -47,11 +47,11 @@ export function TripDrawer({
       >
         <SheetHeader className="border-b border-slate-100 pb-4">
           <p className="text-xs font-bold tracking-[0.2em] text-teal-700">
-            MY TRIP
+            已选
           </p>
           <SheetTitle className="text-2xl">我的行程</SheetTitle>
           <SheetDescription>
-            必去会优先进行程，避开会被排除。它们会和你之后写的描述一起交给规划器。
+            必去会优先排，避开会绕开；也可以直接写一句话让我排。
           </SheetDescription>
         </SheetHeader>
 
@@ -65,8 +65,8 @@ export function TripDrawer({
               <p className="mt-3 text-sm font-semibold text-slate-800">
                 还没有选地点
               </p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
-                去“发现墨尔本”把最想去的和不想去的标出来；也可以直接写一句话让规划器先排。
+              <p className="mt-1 text-xs leading-5 text-slate-600">
+                去“地点”把最想去的和不想去的标出来；也可以直接写一句话。
               </p>
               <Button
                 className="mt-4"
@@ -74,7 +74,7 @@ export function TripDrawer({
                 size="sm"
                 variant="outline"
               >
-                去发现地点
+                去挑地点
               </Button>
             </div>
           ) : null}
@@ -138,7 +138,7 @@ export function TripDrawer({
             onClick={onPlan}
           >
             <Route aria-hidden="true" />
-            带着这些去规划
+            按这些排行程
           </Button>
           {total > 0 ? (
             <Button
@@ -177,11 +177,11 @@ function TripRow({
         <p className="truncate text-sm font-semibold text-slate-900">
           {poi.nameZh}
         </p>
-        <p className="truncate text-[11px] text-slate-500">
+        <p className="truncate text-xs text-slate-600">
           {poi.area} · {poi.nameEn}
         </p>
         <span
-          className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+          className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
             tone === 'must'
               ? 'bg-emerald-50 text-emerald-800'
               : 'bg-rose-50 text-rose-800'

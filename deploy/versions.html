@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TripAgent · 选择体验版本</title>
+  <meta name="description" content="Melbourne TripAgent：按兴趣选地点，安排墨尔本行程。体验两天轻松行程新版，或回看原有版本。">
+  <link rel="icon" href="./v2/favicon.svg" type="image/svg+xml">
+  <style>
+    :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#172333;background:#f6f8fa;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}a{color:inherit}a:focus-visible{outline:3px solid #c65c24;outline-offset:5px}
+    .shell{max-width:1100px;margin:auto;padding:0 36px}header{height:84px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid #dce2e8}.brand{font-size:16px;font-weight:750;letter-spacing:.1em;text-decoration:none}.source{font-size:14px;text-underline-offset:4px}
+    main{padding:62px 0 48px}.intro{display:grid;grid-template-columns:1.1fr 1fr;gap:54px;align-items:center;margin-bottom:44px}.eyebrow{color:#536477;font-size:14px;letter-spacing:.1em;margin:0 0 18px}h1{font-size:clamp(32px,4.4vw,48px);line-height:1.28;letter-spacing:-.04em;font-weight:650;margin:0 0 20px}.lead{font-size:17px;line-height:1.85;color:#536477;margin:0;max-width:30em}.photo{margin:0}.photo img{display:block;width:100%;aspect-ratio:1.48;object-fit:cover;border-radius:3px}.photo figcaption{margin-top:10px;color:#536477;font-size:13px}
+    .versions{border-top:1px solid #cad4df}.version{display:grid;grid-template-columns:74px 1fr auto;gap:20px;align-items:center;padding:30px 0;border-bottom:1px solid #cad4df}.number{font-size:30px;line-height:1;font-weight:650;color:#698098}.version.current .number{color:#235f8a}.title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h2{font-size:23px;font-weight:650;margin:0}.tag{font-size:13px;color:#235f8a;border:1px solid #b9d0e1;padding:3px 7px;border-radius:3px}.description{font-size:16px;line-height:1.7;color:#536477;margin:10px 0 0}.open{display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding:12px 23px;font-size:16px;font-weight:600;border:1px solid #b2c1d0;text-decoration:none;border-radius:4px;white-space:nowrap}.open:hover{background:#eaf0f5}.current .open{background:#235f8a;color:white;border-color:#235f8a}.current .open:hover{background:#19496c}
+    footer{display:flex;justify-content:space-between;gap:20px;align-items:center;font-size:14px;line-height:1.7;color:#536477;padding:24px 0 32px}footer p{margin:0}footer a{text-underline-offset:4px}
+    @media(max-width:680px){.shell{padding:0 22px}header{height:72px}.brand{font-size:14px;letter-spacing:.04em}.source{font-size:14px}main{padding:34px 0 8px}.intro{grid-template-columns:1fr;gap:24px;margin-bottom:30px}.photo img{aspect-ratio:2.2}h1{font-size:36px}.lead{font-size:16px}.version{grid-template-columns:44px 1fr;gap:13px;padding:25px 0}.number{align-self:start;margin-top:3px;font-size:26px}h2{font-size:21px}.open{grid-column:2;justify-self:start;min-width:142px}.description{margin-top:9px}.title{gap:8px}footer{align-items:start;flex-direction:column;gap:12px}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header><a class="brand" href="./">MELBOURNE TRIPAGENT</a><a class="source" href="https://github.com/zFaye-B101/melbourne-tripagent">GitHub 源码</a></header>
+    <main>
+      <section class="intro" aria-labelledby="heading">
+        <div><p class="eyebrow">从兴趣出发，探索墨尔本</p><h1 id="heading">想好怎么玩，<br>再决定去哪。</h1><p class="lead">告诉我们玩几天、喜欢什么。<br>TripAgent 帮你选择地点，再排成一份行程。</p></div>
+        <figure class="photo"><img src="./v2/melbourne-skyline.webp" alt="从海湾望向墨尔本城市天际线" width="600" height="405"><figcaption>Photo: <a href="https://commons.wikimedia.org/wiki/File:City_Skyline_of_Melbourne.jpg">李沛钊 / Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · 已裁切</figcaption></figure>
+      </section>
+      <section class="versions" aria-label="选择 TripAgent 版本">
+        <article class="version current">
+          <div class="number">V2</div><div><div class="title"><h2>两天轻松行程</h2><span class="tag">当前版本</span></div><p class="description">艺术或自然优先，住 CBD、玩两天。<br>用 AI 理解需求，安排地点、午餐与休息，支持替换和撤销。</p></div><a class="open" href="./v2/">体验新版</a>
+        </article>
+        <article class="version">
+          <div class="number">V1</div><div><div class="title"><h2>原版行程规划</h2></div><p class="description">保留原有的墨尔本 1–3 天规划体验。<br>使用规则理解需求，方便回看与比较。</p></div><a class="open" href="./v1/">打开旧版</a>
+        </article>
+      </section>
+    </main>
+    <footer><p>两个版本均可直接访问，无需登录。<br>这是行程规划原型；出发前请核对场馆开放与票务信息。</p><a href="https://zfaye-b101.github.io/">返回个人主页</a></footer>
+  </div>
+</body>
+</html>

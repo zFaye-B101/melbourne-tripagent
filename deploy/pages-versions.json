@@ -1,0 +1,6 @@
+{
+  "basePath": "/melbourne-tripagent/",
+  "legacyCommit": "3fa38ca611a4e20865d8387878dea5e4a9adf923",
+  "legacySourceCommit": "f54e99b",
+  "parseEndpoint": "https://tripagent-melbourne.zfaye1226.chatgpt.site/v1/trip-requests/parse"
+}

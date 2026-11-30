@@ -134,17 +134,16 @@ export function DiscoverGrid({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-bold tracking-[0.22em] text-teal-700">
-            DISCOVER MELBOURNE
+            地点
           </p>
           <h2
             className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl"
             id="discover-title"
           >
-            40 个有来源的地点，先挑你非去不可的
+            热门地点
           </h2>
           <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-            每个地点都保留了官方数据来源、照片作者和核验状态。设为必去或避开后，规划器会在
-            1–3 天里优先安排或主动绕开；其余地点按你的主题和节奏来排。
+            点“必去”或“避开”，排行程时会优先安排或绕开。每个地点都能点开看来源。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -162,7 +161,7 @@ export function DiscoverGrid({
             onClick={onPlan}
             size="sm"
           >
-            带着这些去规划
+            按这些排行程
           </Button>
         </div>
       </div>
@@ -195,7 +194,7 @@ export function DiscoverGrid({
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
           />
           <input
-            className="h-9 w-full rounded-full border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            className="h-9 w-full rounded-full border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-600 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索地点或区域"
             value={query}
@@ -203,7 +202,7 @@ export function DiscoverGrid({
         </label>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 text-xs text-slate-500">
+      <div className="mt-4 flex items-center justify-between gap-3 text-xs text-slate-600">
         <p className="flex items-center gap-1.5">
           <SlidersHorizontal aria-hidden="true" className="size-3.5" />
           显示 {visible.length} / {filtered.length} 个地点
@@ -221,13 +220,13 @@ export function DiscoverGrid({
             getAdmissionPriceRecord(poi.id)?.displayText ?? '门票需确认';
           return (
             <article
-              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg"
+              className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-150 hover:border-slate-300"
               key={poi.id}
             >
               <div className="relative">
                 <PoiVisual
                   className="aspect-[16/10] w-full rounded-none"
-                  imageClassName="transition duration-500 group-hover:scale-[1.03]"
+                  imageClassName="transition-opacity duration-200 group-hover:opacity-90"
                   poi={poi}
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                 />
@@ -245,18 +244,18 @@ export function DiscoverGrid({
                     <h3 className="truncate text-base font-bold text-slate-950">
                       {poi.nameZh}
                     </h3>
-                    <p className="truncate text-xs text-slate-500">
+                    <p className="truncate text-xs text-slate-600">
                       {poi.nameEn}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                     {poi.suggestedMinutes} 分钟
                   </span>
                 </div>
                 <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-600">
                   {poi.summary}
                 </p>
-                <p className="mt-2 truncate text-[11px] text-slate-500">
+                <p className="mt-2 truncate text-xs text-slate-600">
                   {poi.area} · {price}
                 </p>
                 <div className="mt-3 grid grid-cols-3 gap-1.5">
@@ -286,7 +285,7 @@ export function DiscoverGrid({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-8 text-center text-sm text-slate-500">
+        <p className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-8 text-center text-sm text-slate-600">
           没有匹配的地点；换一个关键词，或者把筛选切回“全部”。
         </p>
       ) : null}

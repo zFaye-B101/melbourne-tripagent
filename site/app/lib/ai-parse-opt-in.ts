@@ -1,6 +1,10 @@
 import { parseEndpoint } from './bff-parse-client';
 
 declare const __TRIP_PARSE_BFF_URL__: string;
+declare const __TRIP_PARSE_SAME_ORIGIN__: boolean;
+declare const __TRIP_PARSE_AI_DEFAULT__: boolean;
+const sameOriginMvp = typeof __TRIP_PARSE_SAME_ORIGIN__ !== 'undefined' && __TRIP_PARSE_SAME_ORIGIN__;
+const aiDefaultMvp = typeof __TRIP_PARSE_AI_DEFAULT__ !== 'undefined' && __TRIP_PARSE_AI_DEFAULT__;
 
 /**
  * This is intentionally a public, build-time URL only. It is an address, not
@@ -29,6 +33,7 @@ export function resolveAiParseEndpoint(options: {
   origin: string;
   configuredEndpoint?: string;
 }): string | null {
+  if (sameOriginMvp) return new URL('/v1/trip-requests/parse', options.origin).href;
   if (isLocalAiTrialOrigin(options.origin)) return LOCAL_AI_TRIAL_ENDPOINT;
 
   const endpoint = parseEndpoint(
@@ -79,6 +84,8 @@ export function defaultInterpretationModeForUserAction(options: {
   cloudLlmConfigured: boolean;
   configuredEndpoint?: string;
 }): InterpretationMode {
+  if (sameOriginMvp) return 'ai';
+  if (aiDefaultMvp && resolveAiParseEndpoint(options) !== null) return 'ai';
   if (DEFAULT_INTERPRETATION_MODE === 'rules') return 'rules';
   return resolveAiParseEndpoint(options) !== null || options.cloudLlmConfigured
     ? DEFAULT_INTERPRETATION_MODE

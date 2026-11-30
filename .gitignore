@@ -28,3 +28,13 @@ site/bff/.dev.vars.*
 
 # stray nested bff dry-run build
 site/bff/bff/
+
+# MVP hosting artifacts and private local configuration
+/dist/
+/.openai/local*
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.example
+/outputs/
+/work/
+/pages-dist/

@@ -22,6 +22,24 @@ function validResult(text: string): PlannerResult {
   return outcome.result;
 }
 
+// Synthetic booking prerequisites for pricing tests; not actual ticket purchases.
+function pricingRequest(text: string) {
+  const parsed = parseTripRequest(text);
+  const date = parsed.dateText ?? '2026-09-16';
+  return mergeStructuredTripRequest(parsed, { dateText: date,
+    visitConfirmations: parsed.mustIncludePoiIds.map((poiId) => ({
+      poiId, experience: '测试夹具：已预约参观', date, startMinutes: 600,
+      endMinutes: poiId === 'mel-melbourne-zoo-a0a5f05c' ? 780 : 690,
+      admissionConfirmed: true, source: 'user_provided', evidence: '测试夹具，非真实预约',
+    })),
+  });
+}
+function pricedResult(text: string): PlannerResult {
+  const outcome = planTrip(pricingRequest(text));
+  if (!outcome.ok) throw new Error(outcome.message);
+  return outcome.result;
+}
+
 describe('parseTripRequest', () => {
   it.each([
     ['两个人', 2, 0, [], 'unknown'],
@@ -48,6 +66,25 @@ describe('parseTripRequest', () => {
       expect(outcome.result.budget.transitRange.maxCents).toBeNull();
       expect(outcome.result.budget.comparison).not.toBe('known_components_within_limit');
     }
+  });
+
+  it('keeps the route unchanged when only the party count changes', () => {
+    // Party size is a pricing input, not a routing input. Keep this explicit
+    // so any future change to route selection is a deliberate product decision.
+    const base = '墨尔本玩 2 天，住 CBD，喜欢历史和花园，别太赶';
+    const one = validResult(`${base}，一个人`);
+    const two = validResult(`${base}，两个人`);
+    const route = (result: PlannerResult) =>
+      result.days.map((day) => ({
+        day: day.day,
+        stops: day.stops.map((stop) => [
+          stop.poiId,
+          stop.startMinutes,
+          stop.endMinutes,
+        ]),
+      }));
+    expect(two.request.pricingParty.totalTravelers).toBe(2);
+    expect(route(two)).toEqual(route(one));
   });
 
   it('flags a disagreement between described and selected party size', () => {
@@ -425,6 +462,23 @@ describe('deterministic planner', () => {
     expect(request.errors).toEqual([]);
   });
 
+  it('applies a first-day start override without changing later days', () => {
+    const parsed = parseTripRequest('墨尔本玩 2 天，住 CBD，喜欢市集和历史');
+    const merged = mergeStructuredTripRequest(parsed, {
+      days: 2,
+      originText: 'CBD',
+      firstDayOriginText: 'Southern Cross',
+      firstDayStartMinutes: 630,
+    });
+    const outcome = planTrip(merged);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.result.days[0]?.departureTime).toBe('10:30');
+    expect(outcome.result.days[0]?.originLabel).toContain('Southern Cross');
+    expect(outcome.result.days[1]?.departureTime).toBe('09:30');
+    expect(outcome.result.days[1]?.originLabel).toContain('CBD');
+  });
+
   it('distinguishes default and explicitly requested CBD origins', () => {
     const implicit = parseTripRequest('墨尔本玩 1 天');
     const explicit = parseTripRequest('墨尔本玩 1 天，出发点在 CBD');
@@ -449,6 +503,8 @@ describe('deterministic planner', () => {
 
   it.each([
     ['住 Southbank', 'mel-southbank-proxy-skydeck'],
+    ['从 Southern Cross 出发', 'mel-southern-cross-proxy'],
+    ['从 SkyBus 市区站开始', 'mel-southern-cross-proxy'],
     ['从CBD出发', 'mel-cbd-proxy-flinders'],
     ['从Southbank出发', 'mel-southbank-proxy-skydeck'],
     ['住宿在 Docklands', 'mel-docklands-proxy-park'],
@@ -624,20 +680,20 @@ describe('deterministic planner', () => {
     expect(PTV_FARE_SNAPSHOT.zone12.fullFare.weekendHolidayDailyCapCents).toBe(
       400,
     );
-    const result = validResult('墨尔本玩 1 天，必去 Old Melbourne Gaol');
+    const result = pricedResult('墨尔本玩 1 天，必去 Old Melbourne Gaol');
     expect(result.budget.admissionRange.minCents).toBeGreaterThanOrEqual(3800);
     expect(result.budget.totalRange.maxCents).toBeNull();
     expect(result.budget.coverage.unknownItems).toContain('餐饮');
   });
 
   it('uses weekday and weekend PTV caps and stops at the policy boundary', () => {
-    const weekday = validResult(
+    const weekday = pricedResult(
       '墨尔本玩 1 天，必去 Melbourne Zoo，2026-09-16',
     );
-    const weekend = validResult(
+    const weekend = pricedResult(
       '墨尔本玩 1 天，必去 Melbourne Zoo，2026-09-19',
     );
-    const expired = validResult(
+    const expired = pricedResult(
       '墨尔本玩 1 天，必去 Melbourne Zoo，2027-01-01',
     );
     expect(weekday.budget.transitRange.maxCents).toBe(570);
@@ -646,7 +702,7 @@ describe('deterministic planner', () => {
   });
 
   it('does not omit child fares from an existing-myki transit estimate', () => {
-    const parsed = parseTripRequest(
+    const parsed = pricingRequest(
       '墨尔本玩 1 天，必去 Melbourne Zoo，2026-09-16',
     );
     const request = mergeStructuredTripRequest(parsed, {
@@ -672,7 +728,7 @@ describe('deterministic planner', () => {
   });
 
   it('adds a physical myki card only when selected', () => {
-    const parsed = parseTripRequest(
+    const parsed = pricingRequest(
       '墨尔本玩 1 天，必去 Melbourne Zoo，2026-09-16',
     );
     const request = mergeStructuredTripRequest(parsed, {
@@ -688,7 +744,7 @@ describe('deterministic planner', () => {
   });
 
   it('reports definite over-budget only from the known minimum', () => {
-    const result = validResult(
+    const result = pricedResult(
       '墨尔本玩 1 天，必去 Old Melbourne Gaol，预算 10 澳元',
     );
     expect(result.budget.comparison).toBe('known_min_exceeds_limit');
