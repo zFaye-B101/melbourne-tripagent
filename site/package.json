@@ -24,6 +24,7 @@
     "format": "oxfmt",
     "eval:baseline": "vitest run --config eval/vitest.eval.config.ts",
     "eval:ollama": "vitest run --config eval/vitest.ollama.config.ts",
+    "eval:cloud": "vitest run --config eval/vitest.cloud.config.ts",
     "eval:modes": "vitest run --config eval/vitest.modes.config.ts",
     "eval:repeat": "vitest run --config eval/vitest.repeat.config.ts",
     "eval:extension": "vitest run --config eval/vitest.extension.config.ts",

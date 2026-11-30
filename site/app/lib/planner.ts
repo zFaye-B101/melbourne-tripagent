@@ -1789,7 +1789,33 @@ function findBestDay(
           candidateRank(a, request, cluster) || a.id.localeCompare(b.id),
     )
     .slice(0, Math.max(12 - required.length, 7));
-  const pool = [...required, ...ranked];
+  // A single-day request with explicit multiple interests can otherwise fill
+  // the whole shortlist from one cluster and make the coverage bonus
+  // unreachable. Seed the pool with the best candidate for each interest.
+  const coveragePicks = [...new Set(request.interests)]
+    .map((interest) =>
+      available
+        .filter(
+          (poi) =>
+            CATEGORY_INTEREST[poi.category] === interest &&
+            !requiredIds.has(poi.id),
+        )
+        .sort(
+          (a, b) =>
+            candidateRank(b, request, cluster) -
+              candidateRank(a, request, cluster) || a.id.localeCompare(b.id),
+        )[0],
+    )
+    .filter((poi): poi is Poi => Boolean(poi));
+  const pool = [
+    ...required,
+    ...ranked,
+    ...coveragePicks.filter(
+      (poi) =>
+        !requiredIds.has(poi.id) &&
+        !ranked.some((item) => item.id === poi.id),
+    ),
+  ];
   const counts =
     request.pace === 'packed'
       ? [4]
@@ -1810,9 +1836,17 @@ function findBestDay(
             .map((poi) => CATEGORY_INTEREST[poi.category])
             .filter((interest): interest is Interest => Boolean(interest)),
         );
+        const requestedInterests = new Set(request.interests);
+        const coveredRequested = [...coveredInterests].filter((interest) =>
+          requestedInterests.has(interest),
+        );
+        const allRequestedCovered = request.interests.every((interest) =>
+          coveredInterests.has(interest),
+        );
         const interestCoverageBonus =
           request.days === 1 && request.interests.length > 1
-            ? coveredInterests.size * 60
+            ? coveredRequested.length * 60 +
+              (allRequestedCovered ? 120 : 0)
             : 0;
         const quality =
           chosen.reduce(
