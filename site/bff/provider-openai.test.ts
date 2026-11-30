@@ -98,7 +98,7 @@ describe('OpenAI Responses provider', () => {
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(EXTRACTION_PROMPT.length).toBeGreaterThan(200);
-    expect(PROMPT_VERSION).toBe('nlu-extraction-system-v2.10');
+    expect(PROMPT_VERSION).toBe('nlu-extraction-system-v2.13');
   });
 
   it('documents the date versus daily-start evidence contract', () => {

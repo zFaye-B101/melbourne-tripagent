@@ -4,7 +4,7 @@ import {
   normalizeProviderDraft,
   structuredDraftSchema,
 } from './provider-shared';
-import mvpPrompt from '../config/prompt.v2.11.json';
+import mvpPrompt from '../config/prompt.v2.13.json';
 
 export interface DashscopeProviderEnv {
   DASHSCOPE_API_KEY?: string;

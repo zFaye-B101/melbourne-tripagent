@@ -118,7 +118,7 @@ describe('rules/model alignment', () => {
   });
 });
 
-describe('harmless draft hygiene (local qwen3.5:9b, prompt v2.10)', () => {
+describe('harmless draft hygiene (local qwen3.5:9b, prompt v2.12)', () => {
   it('drops evidence for fields the model left null instead of rejecting the draft', () => {
     const text = '我住 CBD，只玩 1 天，11 点开始，想看历史和艺术，别太赶。';
     const draft = emptyDraft();

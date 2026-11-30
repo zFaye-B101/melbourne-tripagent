@@ -5,7 +5,7 @@
  * 这样 planner、提示词适配器和页面都能读它，而不会形成循环依赖。
  * 初始值是打包时的那份配置，所以网络失败时行为和以前完全一致。
  */
-import promptJson from '@/config/prompt.v2.10.json';
+import promptJson from '@/config/prompt.v2.13.json';
 import rulesJson from '@/config/rules.v1.json';
 
 export interface RuntimeRules {

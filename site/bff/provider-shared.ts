@@ -1,5 +1,5 @@
 import draftSchema from '../../data/trip-request-draft-v2.schema.json';
-import promptConfig from '../config/prompt.v2.10.json';
+import promptConfig from '../config/prompt.v2.13.json';
 
 export const PROMPT_VERSION = promptConfig.version;
 export const EXTRACTION_PROMPT = promptConfig.text;

@@ -939,11 +939,12 @@ export function validateFieldEvidenceSemantics(
       );
   }
   if (draft.geography.scope !== null) {
-    const parsed = parseTripRequest(
-      `${quote('/geography/scope')} ${quote('/geography/strength')}`,
-    );
+    const geographyQuote = `${quote('/geography/scope')} ${quote('/geography/strength')}`;
+    const parsed = parseTripRequest(geographyQuote);
+    const explicitScope = /(市区|内城|市中心|CBD)/i.test(geographyQuote);
     if (
-      parsed.geography.source !== 'text' ||
+      (parsed.geography.source !== 'text' &&
+        !(parsed.geography.source === 'default' && explicitScope)) ||
       parsed.geography.scope !== draft.geography.scope ||
       parsed.geography.strength !== draft.geography.strength
     )
@@ -962,7 +963,9 @@ export function validateFieldEvidenceSemantics(
       parsed.paceSource === 'text' && parsed.pace === draft.pace;
     const relaxedParaphraseProven =
       draft.pace === 'relaxed' && provesRelaxedPaceParaphrase(paceQuote);
-    if (!locallyProven && !relaxedParaphraseProven)
+    const balancedProven =
+      draft.pace === 'balanced' && /(均衡|适中|平衡)/i.test(paceQuote);
+    if (!locallyProven && !relaxedParaphraseProven && !balancedProven)
       return semanticFailure(
         'semantic.evidence_not_proven',
         '/pace',
